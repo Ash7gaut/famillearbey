@@ -8,6 +8,7 @@ import {
   MapPin,
   PartyPopper,
   Plus,
+  Tent,
   Trash2,
 } from 'lucide-react';
 import { BackLink } from '../components/ui/BackLink';
@@ -109,12 +110,26 @@ export function CalendarPage() {
     return map;
   }, [data?.albums]);
 
+  const cousinadesByDay = useMemo(() => {
+    const map = new Map<number, CalendarMonth['cousinades']>();
+    for (const cousinade of data?.cousinades ?? []) {
+      for (const day of cousinade.days) {
+        map.set(day, [...(map.get(day) ?? []), cousinade]);
+      }
+    }
+    return map;
+  }, [data?.cousinades]);
+
   const selectedDay = Number(selectedIso.split('-')[2]);
   const selectedBirthdays = birthdaysByDay.get(selectedDay) ?? [];
   const selectedEvents = eventsByDay.get(selectedDay) ?? [];
   const selectedAlbums = albumsByDay.get(selectedDay) ?? [];
+  const selectedCousinades = cousinadesByDay.get(selectedDay) ?? [];
   const hasSelectedItems =
-    selectedBirthdays.length > 0 || selectedEvents.length > 0 || selectedAlbums.length > 0;
+    selectedBirthdays.length > 0 ||
+    selectedEvents.length > 0 ||
+    selectedAlbums.length > 0 ||
+    selectedCousinades.length > 0;
 
   function openEventFormForDay(iso: string) {
     setStartDate(iso);
@@ -341,9 +356,15 @@ export function CalendarPage() {
                 const birthdays = cell.inMonth ? birthdaysByDay.get(cell.day) ?? [] : [];
                 const events = cell.inMonth ? eventsByDay.get(cell.day) ?? [] : [];
                 const albums = cell.inMonth ? albumsByDay.get(cell.day) ?? [] : [];
+                const cousinades = cell.inMonth ? cousinadesByDay.get(cell.day) ?? [] : [];
                 const isSelected = isSameDay(cell.iso, selectedIso);
                 const isToday = isSameDay(cell.iso, today.iso);
                 const items = [
+                  ...cousinades.map((cousinade) => ({
+                    key: `c-${cousinade.id}`,
+                    label: cousinade.title,
+                    tone: 'cousinade' as const,
+                  })),
                   ...birthdays.map((birthday) => ({
                     key: `b-${birthday.member_id}`,
                     label: birthday.first_name,
@@ -412,8 +433,10 @@ export function CalendarPage() {
                           key={item.key}
                           data-testid={`calendar-item-${cell.iso}-${item.key}`}
                           className={`truncate rounded px-1 py-0.5 text-[10px] font-medium sm:text-[11px] ${
-                            item.tone === 'birthday'
-                              ? 'bg-warm-100 text-warm-800'
+                            item.tone === 'cousinade'
+                              ? 'bg-arbey-700 text-cream-50'
+                              : item.tone === 'birthday'
+                                ? 'bg-warm-100 text-warm-800'
                               : item.tone === 'album'
                                 ? 'bg-cream-200 text-ink-700'
                                 : 'bg-arbey-100 text-arbey-800'
@@ -466,6 +489,23 @@ export function CalendarPage() {
             <p className="mt-3 text-sm text-ink-500" data-testid="calendar-day-empty">Rien de prévu ce jour-là.</p>
           ) : (
             <div className="mt-4 space-y-3">
+              {selectedCousinades.map((cousinade) => (
+                <Link
+                  key={cousinade.id}
+                  to={`/cousinade/${cousinade.id}`}
+                  data-testid={`calendar-cousinade-${cousinade.id}`}
+                  className="flex items-center gap-3 rounded-xl border border-arbey-300 bg-arbey-50 px-4 py-3 transition hover:bg-arbey-100"
+                >
+                  <Tent className="h-5 w-5 shrink-0 text-arbey-700" strokeWidth={2} />
+                  <div className="min-w-0">
+                    <p className="break-words font-medium text-ink-800">Cousinade · {cousinade.title}</p>
+                    <p className="text-sm text-ink-500">
+                      {cousinade.status === 'confirmed' ? 'Confirmée' : 'En préparation'} · Voir la cousinade
+                    </p>
+                  </div>
+                </Link>
+              ))}
+
               {selectedBirthdays.map((birthday) => (
                 <Link
                   key={birthday.member_id}
@@ -556,6 +596,7 @@ export function CalendarPage() {
       <div className="flex flex-wrap gap-4 text-sm text-ink-500" data-testid="calendar-legend">
         <span className="rounded bg-warm-100 px-2 py-0.5 text-warm-800">🎂 Anniversaire</span>
         <span className="rounded bg-arbey-100 px-2 py-0.5 text-arbey-800">Événement</span>
+        <span className="rounded bg-arbey-700 px-2 py-0.5 text-cream-50">Cousinade</span>
         <span className="rounded bg-cream-200 px-2 py-0.5 text-ink-700">📸 Album photo</span>
       </div>
     </div>

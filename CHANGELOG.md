@@ -18,6 +18,14 @@
 - Tuto du lien d'invitation aligné sur les pages d'aide officielles de WhatsApp (libellés confirmés uniquement, le reste reste générique).
 # Changelog
 
+## [Non publié] — module Cousinade
+
+### Ajouté
+- Module « Cousinade » (`/cousinade`, avant Secret Santa) : préparation, jour J et comptes d'après-fête (voir `docs/COUSINADE.md`).
+- Backend `/cousinades` : fiche et statut, sondage dates/lieux, réponses (soi, proches, invités) et arrivées, qui apporte quoi, covoiturage, couchages, tâches, programme, annonces, dépenses avec soldes et virements conseillés (`cousinadeBudget.ts`).
+- Calendrier : les cousinades datées apparaissent dans le mois (`cousinades`).
+- Migration `018_cousinades.sql` (tables `cousinade*`, RLS sans policy, capacités garanties par triggers). À appliquer sur Supabase avant de déployer.
+
 ## [Non publié] — feat/secret-santa-wishlist
 
 ### Ajouté

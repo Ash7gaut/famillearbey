@@ -26,6 +26,11 @@
 - [ ] Appliquer `016_whatsapp_groups.sql` puis `017_remove_messaging.sql` sur Supabase
 - [ ] Tests Playwright de l'arbre (`e2e/arbre.spec.ts`)
 
+## Cousinade
+
+- [x] Module Cousinade : sondage, présences, à apporter, covoiturage, couchages, tâches, programme, annonces, budget, calendrier
+- [ ] Appliquer `018_cousinades.sql` sur Supabase AVANT de déployer
+
 ## À venir
 
 - [ ] Mur familial

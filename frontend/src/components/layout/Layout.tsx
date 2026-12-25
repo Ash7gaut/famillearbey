@@ -1,6 +1,6 @@
 import { NavLink, Outlet } from 'react-router-dom';
 import type { LucideIcon } from 'lucide-react';
-import { Calendar, Gift, Images, Users, TreePine, BrainCircuit } from 'lucide-react';
+import { Calendar, Gift, Images, Users, TreePine, BrainCircuit, Tent } from 'lucide-react';
 import { UserMenu } from './UserMenu';
 import { ThemeToggle } from '../ui/ThemeToggle';
 import { InstallPromptModal } from '../ui/InstallPromptModal';
@@ -11,6 +11,7 @@ const navItems: { to: string; label: string; icon: LucideIcon; testId: string }[
   { to: '/albums', label: 'Albums', icon: Images, testId: 'albums' },
   { to: '/calendrier', label: 'Calendrier', icon: Calendar, testId: 'calendar' },
   { to: '/quiz', label: 'Quiz', icon: BrainCircuit, testId: 'quiz' },
+  { to: '/cousinade', label: 'Cousinade', icon: Tent, testId: 'cousinade' },
   { to: '/secret-santa', label: 'Santa', icon: Gift, testId: 'secret-santa' },
 ];
 
@@ -72,7 +73,7 @@ export function Layout() {
         </main>
 
         <nav data-testid="nav-mobile" className="sticky bottom-0 z-30 border-t border-cream-300/60 bg-cream-50/95 backdrop-blur-md lg:hidden">
-          <div className="flex justify-around px-1 py-1.5">
+          <div className="flex px-0.5 py-1.5">
             {navItems.map((item) => {
               const Icon = item.icon;
               return (
@@ -81,13 +82,13 @@ export function Layout() {
                   to={item.to}
                   data-testid={`mobile-nav-${item.testId}-link`}
                   className={({ isActive }) =>
-                    `focus-ring flex flex-col items-center gap-0.5 rounded-lg px-2 py-1 text-[10px] font-medium transition ${
+                    `focus-ring flex min-h-[44px] min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-lg py-1 text-[10px] font-medium transition ${
                       isActive ? 'text-warm-700' : 'text-ink-400'
                     }`
                   }
                 >
-                  <Icon className="h-5 w-5" strokeWidth={1.75} />
-                  {item.label}
+                  <Icon className="h-5 w-5 shrink-0" strokeWidth={1.75} />
+                  <span className="max-w-full truncate">{item.label}</span>
                 </NavLink>
               );
             })}
