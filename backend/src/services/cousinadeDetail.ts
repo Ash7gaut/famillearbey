@@ -157,7 +157,7 @@ export async function getDetail(cousinadeId: string, actor: Actor): Promise<Cous
     ...new Set([row.created_by, ...byCreation(row.cousinade_organizers).map((o) => o.member_id)]),
   ].filter((id): id is string => !!id && members.has(id));
 
-  const budget = computeBudget(row.cousinade_attendees, row.cousinade_expenses, Number(row.child_share));
+  const budget = computeBudget(row.cousinade_attendees, row.cousinade_expenses);
 
   return {
     id: row.id,
@@ -174,7 +174,6 @@ export async function getDetail(cousinadeId: string, actor: Actor): Promise<Cous
     practical_info: row.practical_info,
     rsvp_deadline: row.rsvp_deadline,
     cancel_reason: row.cancel_reason,
-    child_share: Number(row.child_share),
     whatsapp_group_id: row.whatsapp_group_id,
     album_id: row.album_id,
     can_manage: canManage,
@@ -201,6 +200,7 @@ export async function getDetail(cousinadeId: string, actor: Actor): Promise<Cous
       note: a.note,
       responded_by: person(a.responded_by),
       arrived_at: a.arrived_at,
+      share: Number(a.share),
       can_edit: open && (canManage || manages(a, actor) || (a.member_id !== null && !answeredSelf(a))),
     })),
     items: sortBy(row.cousinade_items, (i) => `${i.category} ${i.label}`).map((i) => ({
@@ -271,7 +271,8 @@ export async function getDetail(cousinadeId: string, actor: Actor): Promise<Cous
       total_cents: budget.total_cents,
       adults: budget.adults,
       children: budget.children,
-      adult_share_cents: budget.adult_share_cents,
+      full_share_cents: budget.full_share_cents,
+      total_shares: budget.total_shares,
       balances: budget.balances.map(({ member_id, ...balance }) => ({ member: known(member_id), ...balance })),
       transfers: budget.transfers.map((t) => ({
         from: known(t.from_id),

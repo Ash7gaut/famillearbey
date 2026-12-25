@@ -34,16 +34,16 @@ Confirmer exige date de début, date de fin et lieu. Modifier une cousinade conf
 
 ### Partage des frais
 
-Montants en centimes entiers. Parts : adulte présent (`yes`) = 1 ; enfant = `child_share` (0, 0.5 ou 1 ; défaut 0.5). Un adulte membre de l'arbre porte sa part ; un enfant ou un invité est porté par `responded_by`. Solde = payé + remboursements versés − part − remboursements reçus. Arrondi au plus fort reste (la somme des soldes vaut 0). `transfers` = virements minimaux conseillés (glouton : plus gros débiteur vers plus gros créancier). Aucun présent : pas de partage, `transfers` vide.
+Montants en centimes entiers. Chaque personne présente (`yes`) pèse sa `share` : 0 (aucune), 0.5 (demie) ou 1 (entière, défaut), qu’elle soit adulte ou enfant. `full_share_cents` = montant d’une part entière, `total_shares` = somme des parts. Un adulte membre de l'arbre porte sa part ; un enfant ou un invité est porté par `responded_by`. Solde = payé + remboursements versés − part − remboursements reçus. Arrondi au plus fort reste (la somme des soldes vaut 0). `transfers` = virements minimaux conseillés (glouton : plus gros débiteur vers plus gros créancier). Aucune part (personne de présent, ou tous à 0) : pas de partage, `transfers` vide.
 
 ## Données — `supabase/migrations/018_cousinades.sql`
 
 RLS activée sans policy + `REVOKE ALL … FROM PUBLIC, anon, authenticated` (comme 016) ; index sur les clés étrangères ; CHECK de longueurs et valeurs ; FK `cousinade_id` en CASCADE.
 
-- `cousinades` : title(100), description(2000), status, start_date, end_date, start_time, place_name(150), place_address(300), practical_info(2000), rsvp_deadline, child_share, whatsapp_group_id (SET NULL), album_id (SET NULL), cancel_reason(500), created_by, timestamps
+- `cousinades` : title(100), description(2000), status, start_date, end_date, start_time, place_name(150), place_address(300), practical_info(2000), rsvp_deadline, whatsapp_group_id (SET NULL), album_id (SET NULL), cancel_reason(500), created_by, timestamps
 - `cousinade_organizers` (cousinade_id, member_id)
 - `cousinade_poll_options` : kind `date|place`, start_date, end_date, place_name, place_address, created_by ; `cousinade_poll_votes` (option_id, member_id, value `yes|maybe|no`)
-- `cousinade_attendees` : member_id **ou** guest_name(100), status `yes|maybe|no`, is_child, diet(200), nights (0–30), note(300), responded_by, arrived_at ; unique (cousinade_id, member_id)
+- `cousinade_attendees` : member_id **ou** guest_name(100), status `yes|maybe|no`, is_child, diet(200), nights (0–30), note(300), responded_by, arrived_at, share (0, 0.5 ou 1 ; défaut 1) ; unique (cousinade_id, member_id)
 - `cousinade_items` : label(120), category `savory|sweet|drinks|equipment|other`, quantity (1–99), created_by ; `cousinade_item_claims` (item_id, member_id, quantity)
 - `cousinade_rides` : direction `outbound|return`, driver_id, from_place(150) (aller : départ ; retour : destination), ride_date, ride_time, seats (1–8, hors conducteur), note(300) ; `cousinade_ride_passengers` (ride_id, attendee_id)
 - `cousinade_lodgings` : name(120), capacity (1–200), address(300), note(500) ; `cousinade_lodging_guests` (lodging_id, attendee_id, unique par attendee)
@@ -62,12 +62,12 @@ Réponse `{ data }`. **Toute écriture renvoie le `CousinadeDetail` à jour** (s
 |---|---|---|
 | GET | `/` | → `CousinadeSummary[]` |
 | POST | `/` | champs de la fiche + `organizer_ids?` |
-| GET / PATCH / DELETE | `/:id` | champs de la fiche (partiel), `organizer_ids?`, `whatsapp_group_id?`, `album_id?`, `child_share?` |
+| GET / PATCH / DELETE | `/:id` | champs de la fiche (partiel), `organizer_ids?`, `whatsapp_group_id?`, `album_id?` |
 | PUT | `/:id/status` | `{ status, cancel_reason? }` |
 | POST, DELETE | `/:id/poll-options[/:optionId]` | `{ kind, start_date?, end_date?, place_name?, place_address? }` |
 | PUT | `/:id/poll-options/:optionId/vote` | `{ value }` (`null` = retirer) |
 | POST | `/:id/poll-options/:optionId/choose` | copie l'option dans la fiche |
-| PUT | `/:id/attendees` | `{ attendees: [{ id?, member_id?, guest_name?, status, is_child?, diet?, nights?, note? }] }` (création ou mise à jour en lot) |
+| PUT | `/:id/attendees` | `{ attendees: [{ id?, member_id?, guest_name?, status, is_child?, diet?, nights?, note?, share? }] }` (création ou mise à jour en lot ; `share` absent = inchangée, 1 à la création) |
 | DELETE | `/:id/attendees/:attendeeId` | |
 | PUT | `/:id/attendees/:attendeeId/arrival` | `{ arrived }` (organisateurs, ou soi / ses proches) |
 | POST, PATCH, DELETE | `/:id/items[/:itemId]` | `{ label, category, quantity }` |
@@ -102,7 +102,7 @@ interface CousinadeSummary extends CousinadeBase {
 }
 interface CousinadeDetail extends CousinadeBase {
   practical_info: string | null; rsvp_deadline: string | null; cancel_reason: string | null;
-  child_share: number; whatsapp_group_id: string | null; album_id: string | null;
+  whatsapp_group_id: string | null; album_id: string | null;
   can_manage: boolean; can_delete: boolean;
   organizers: (PersonRef & { phone: string | null })[];
   poll_options: PollOption[]; attendees: Attendee[]; items: Item[]; rides: Ride[];
@@ -112,7 +112,7 @@ interface CousinadeDetail extends CousinadeBase {
 interface PollOption { id: string; kind: 'date' | 'place'; start_date: string | null; end_date: string | null;
   place_name: string | null; place_address: string | null; votes: { member: PersonRef; value: Answer }[]; my_vote: Answer | null }
 interface Attendee { id: string; member: PersonRef | null; guest_name: string | null; status: Answer; is_child: boolean;
-  diet: string | null; nights: number; note: string | null; responded_by: PersonRef | null; arrived_at: string | null; can_edit: boolean }
+  diet: string | null; nights: number; note: string | null; responded_by: PersonRef | null; arrived_at: string | null; share: number; can_edit: boolean }
 interface Item { id: string; label: string; category: 'savory' | 'sweet' | 'drinks' | 'equipment' | 'other'; quantity: number;
   claimed: number; claims: { member: PersonRef; quantity: number }[]; my_quantity: number; can_edit: boolean }
 interface Ride { id: string; direction: 'outbound' | 'return'; driver: PersonRef; from_place: string; ride_date: string;
@@ -123,7 +123,7 @@ interface ProgramEntry { id: string; day: string; start_time: string; end_time: 
 interface Announcement { id: string; body: string; author: PersonRef | null; created_at: string }
 interface Expense { id: string; kind: 'expense' | 'reimbursement'; label: string; amount_cents: number;
   paid_by: PersonRef | null; paid_to: PersonRef | null; created_at: string; can_edit: boolean }
-interface Budget { total_cents: number; adults: number; children: number; adult_share_cents: number;
+interface Budget { total_cents: number; adults: number; children: number; full_share_cents: number; total_shares: number;
   balances: { member: PersonRef; paid_cents: number; share_cents: number; balance_cents: number }[];
   transfers: { from: PersonRef; to: PersonRef; amount_cents: number }[] }
 ```

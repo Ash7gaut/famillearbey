@@ -41,10 +41,6 @@ function parseFiche(input: FicheInput): Partial<CousinadeRow> {
   if (input.place_address !== undefined) patch.place_address = optionalText(input.place_address, 'adresse', 300);
   if (input.practical_info !== undefined) patch.practical_info = optionalText(input.practical_info, 'infos pratiques', 2000);
   if (input.rsvp_deadline !== undefined) patch.rsvp_deadline = optionalDate(input.rsvp_deadline, 'date limite');
-  if (input.child_share !== undefined) {
-    if (![0, 0.5, 1].includes(input.child_share as number)) throw invalid('Part enfant invalide (0, 0,5 ou 1)');
-    patch.child_share = input.child_share as number;
-  }
   return patch;
 }
 

@@ -29,7 +29,6 @@ export function CousinadeFormModal({ cousinade, onClose }: { cousinade: Cousinad
     rsvp_deadline: cousinade?.rsvp_deadline ?? '',
     whatsapp_group_id: cousinade?.whatsapp_group_id ?? '',
   });
-  const [childShare, setChildShare] = useState(cousinade?.child_share ?? 0.5);
   const [organizerIds, setOrganizerIds] = useState<string[]>(
     () => cousinade?.organizers.filter((o) => o.id !== cousinade.created_by).map((o) => o.id) ?? [],
   );
@@ -60,7 +59,6 @@ export function CousinadeFormModal({ cousinade, onClose }: { cousinade: Cousinad
     body.organizer_ids = organizerIds;
 
     if (cousinade) {
-      body.child_share = childShare;
       body.whatsapp_group_id = whatsapp_group_id || null;
       await write('patch', '', body);
     } else {
@@ -125,13 +123,6 @@ export function CousinadeFormModal({ cousinade, onClose }: { cousinade: Cousinad
 
       {cousinade && (
         <>
-          <Field label="Part d'un enfant dans les frais">
-            <select value={childShare} onChange={(e) => setChildShare(Number(e.target.value))} className={INPUT} data-testid="cousinade-form-child-share-input">
-              <option value={0}>Les enfants ne paient pas</option>
-              <option value={0.5}>La moitié d'un adulte</option>
-              <option value={1}>Comme un adulte</option>
-            </select>
-          </Field>
           <Field label="Groupe WhatsApp">
             <select {...bind('whatsapp_group_id')}>
               <option value="">Aucun</option>

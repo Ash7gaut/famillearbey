@@ -7,6 +7,11 @@ import { FormModal } from './Modal';
 import { ANSWER_LABELS, ConfirmButton, ErrorBanner, Field, INPUT, Segmented, Stepper, useAction } from './ui';
 
 const ANSWERS: Answer[] = ['yes', 'maybe', 'no'];
+const SHARES = [
+  { value: '0', label: 'Aucune' },
+  { value: '0.5', label: 'Demie' },
+  { value: '1', label: 'Entière' },
+];
 
 /** Détail de la réponse d'une personne : présence, enfant, régime, nuits, note. */
 export function AttendeeModal({ attendee, onClose }: { attendee: Attendee; onClose: () => void }) {
@@ -21,6 +26,7 @@ export function AttendeeModal({ attendee, onClose }: { attendee: Attendee; onClo
   const [diet, setDiet] = useState(attendee.diet ?? '');
   const [nights, setNights] = useState(attendee.nights);
   const [note, setNote] = useState(attendee.note ?? '');
+  const [share, setShare] = useState(String(attendee.share));
 
   return (
     <FormModal
@@ -38,6 +44,7 @@ export function AttendeeModal({ attendee, onClose }: { attendee: Attendee; onClo
               diet: diet.trim() || null,
               nights,
               note: note.trim() || null,
+              share: Number(share),
             },
           ],
         })
@@ -48,6 +55,10 @@ export function AttendeeModal({ attendee, onClose }: { attendee: Attendee; onClo
         <input type="checkbox" checked={isChild} onChange={(e) => setIsChild(e.target.checked)} className="h-5 w-5 accent-warm-600" data-testid="cousinade-attendee-form-child-input" />
         C'est un enfant
       </label>
+      <div className="space-y-1">
+        <span className="text-sm font-medium text-ink-600">Part des frais</span>
+        <Segmented value={share} options={SHARES} onChange={setShare} label="Part des frais" data-testid="cousinade-attendee-form-share" />
+      </div>
       <Field label="Régime ou allergie">
         <input type="text" value={diet} maxLength={200} onChange={(e) => setDiet(e.target.value)} placeholder="Ex : végétarien, sans gluten" className={INPUT} data-testid="cousinade-attendee-form-diet-input" />
       </Field>

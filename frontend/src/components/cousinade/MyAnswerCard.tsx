@@ -68,7 +68,7 @@ export function MyAnswerCard({ cousinade }: { cousinade: CousinadeDetail }) {
           </button>
           {mine?.can_edit && (
             <button type="button" className={`${BUTTON} sm:flex-1`} onClick={() => setModal('details')} data-testid="cousinade-my-details-button">
-              <SlidersHorizontal className="h-4 w-4" aria-hidden /> Régime, nuits, note
+              <SlidersHorizontal className="h-4 w-4" aria-hidden /> Régime, nuits, part
             </button>
           )}
         </div>

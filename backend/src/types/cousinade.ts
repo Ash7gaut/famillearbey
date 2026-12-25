@@ -16,7 +16,7 @@ export interface CousinadeSummary extends CousinadeBase {
 }
 export interface CousinadeDetail extends CousinadeBase {
   practical_info: string | null; rsvp_deadline: string | null; cancel_reason: string | null;
-  child_share: number; whatsapp_group_id: string | null; album_id: string | null;
+  whatsapp_group_id: string | null; album_id: string | null;
   can_manage: boolean; can_delete: boolean;
   organizers: (PersonRef & { phone: string | null })[];
   poll_options: PollOption[]; attendees: Attendee[]; items: Item[]; rides: Ride[];
@@ -26,7 +26,7 @@ export interface CousinadeDetail extends CousinadeBase {
 export interface PollOption { id: string; kind: 'date' | 'place'; start_date: string | null; end_date: string | null;
   place_name: string | null; place_address: string | null; votes: { member: PersonRef; value: Answer }[]; my_vote: Answer | null }
 export interface Attendee { id: string; member: PersonRef | null; guest_name: string | null; status: Answer; is_child: boolean;
-  diet: string | null; nights: number; note: string | null; responded_by: PersonRef | null; arrived_at: string | null; can_edit: boolean }
+  diet: string | null; nights: number; note: string | null; responded_by: PersonRef | null; arrived_at: string | null; share: number; can_edit: boolean }
 export interface Item { id: string; label: string; category: 'savory' | 'sweet' | 'drinks' | 'equipment' | 'other'; quantity: number;
   claimed: number; claims: { member: PersonRef; quantity: number }[]; my_quantity: number; can_edit: boolean }
 export interface Ride { id: string; direction: 'outbound' | 'return'; driver: PersonRef; from_place: string; ride_date: string;
@@ -37,6 +37,6 @@ export interface ProgramEntry { id: string; day: string; start_time: string; end
 export interface Announcement { id: string; body: string; author: PersonRef | null; created_at: string }
 export interface Expense { id: string; kind: 'expense' | 'reimbursement'; label: string; amount_cents: number;
   paid_by: PersonRef | null; paid_to: PersonRef | null; created_at: string; can_edit: boolean }
-export interface Budget { total_cents: number; adults: number; children: number; adult_share_cents: number;
+export interface Budget { total_cents: number; adults: number; children: number; full_share_cents: number; total_shares: number;
   balances: { member: PersonRef; paid_cents: number; share_cents: number; balance_cents: number }[];
   transfers: { from: PersonRef; to: PersonRef; amount_cents: number }[] }

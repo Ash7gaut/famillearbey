@@ -287,7 +287,15 @@ export interface CousinadeDto {
     is_child: boolean;
     diet: string | null;
     nights: number;
+    share: number;
   }[];
+  budget: {
+    total_cents: number;
+    full_share_cents: number;
+    total_shares: number;
+    balances: { member: { id: string }; paid_cents: number; share_cents: number; balance_cents: number }[];
+    transfers: { from: { id: string }; to: { id: string }; amount_cents: number }[];
+  };
   items: { id: string; label: string; quantity: number; claimed: number }[];
   rides: { id: string; seats: number; passenger_ids: string[] }[];
   lodgings: { id: string; name: string; capacity: number; guest_ids: string[] }[];
@@ -320,7 +328,11 @@ export function setCousinadeStatus(token: string, id: string, status: 'planning'
   return apiCall<CousinadeDto>(token, 'PUT', `/cousinades/${id}/status`, { status });
 }
 
-export function answerCousinade(token: string, id: string, attendee: { member_id?: string; guest_name?: string; status: CousinadeAnswer; is_child?: boolean }) {
+export function answerCousinade(
+  token: string,
+  id: string,
+  attendee: { member_id?: string; guest_name?: string; status: CousinadeAnswer; is_child?: boolean; share?: number },
+) {
   return apiCall<CousinadeDto>(token, 'PUT', `/cousinades/${id}/attendees`, { attendees: [attendee] });
 }
 

@@ -104,6 +104,8 @@ export function PresentsSection({ cousinade }: { cousinade: CousinadeDetail }) {
                           a.is_child && 'Enfant',
                           !a.member && 'Invité',
                           a.nights > 0 && plural(a.nights, 'nuit'),
+                          status === 'yes' && a.share === 0.5 && 'demi-part',
+                          status === 'yes' && a.share === 0 && 'sans part',
                           a.note,
                           a.responded_by && a.responded_by.id !== a.member?.id && `Ajouté par ${a.responded_by.first_name}`,
                         ]

@@ -54,6 +54,11 @@ function parseEntry(raw: unknown, rows: AttendeeRow[]): Entry {
   if (input.note !== undefined) values.note = optionalText(input.note, 'note', 300);
   if (input.nights !== undefined) values.nights = integer(input.nights, 'nuits', 0, 30);
 
+  if (input.share !== undefined) {
+    if (![0, 0.5, 1].includes(input.share as number)) throw invalid('Part des frais invalide (0, 0,5 ou 1)');
+    values.share = input.share as number;
+  }
+
   const isMember = existing ? existing.member_id !== null : memberId !== null;
   if (isMember) {
     if (input.guest_name) throw invalid('Indique un membre ou un invité, pas les deux');
@@ -125,6 +130,7 @@ export const cousinadeAttendeeService = {
           diet: values.diet ?? null,
           nights: values.nights ?? 0,
           note: values.note ?? null,
+          share: values.share ?? 1,
           responded_by: respondedBy,
         });
       }

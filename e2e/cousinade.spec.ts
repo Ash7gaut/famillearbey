@@ -243,27 +243,74 @@ test.describe('Cousinade : préparation (organisateur)', () => {
     await expect(page.getByTestId('cousinade-program-list')).toContainText('Pique-nique');
   });
 
-  test('7. budget : dépense « 60,50 », solde, « Marquer comme remboursé »', async ({ page }) => {
+  test('7. budget : parts (demi-part, enfant entier), montants et soldes exacts, « Marquer comme remboursé »', async ({ page, browser }) => {
     const cousinade = track(await createConfirmedCousinade(`E2E Cousinade budget ${Date.now()}`));
     const { admin, member } = readUsers();
     await answerCousinade(admin.token, cousinade.id, { member_id: admin.memberId, status: 'yes' });
-    await answerCousinade(admin.token, cousinade.id, { member_id: member.memberId, status: 'yes' });
+    await answerCousinade(admin.token, cousinade.id, { guest_name: 'Emma', status: 'yes', is_child: true, share: 1 });
+    await answerCousinade(member.token, cousinade.id, { member_id: member.memberId, status: 'yes' });
 
+    // Le membre passe à une demi-part depuis l'interface (sa fiche dans « Qui vient ? »)
+    const memberCtx = await browser.newContext({ storageState: STORAGE_FILE.member });
+    try {
+      const memberPage = await memberCtx.newPage();
+      await openFromList(memberPage, cousinade.id, 'presents');
+      const memberAttendee = attendeeIdOf(await getCousinade(member.token, cousinade.id), { memberId: member.memberId });
+      await memberPage.getByTestId(`cousinade-attendee-edit-button-${memberAttendee}`).click();
+      await memberPage.getByTestId('cousinade-attendee-form-share-0.5').click();
+      await memberPage.getByTestId('cousinade-attendee-form-submit-button').click();
+      await expect(memberPage.getByTestId('cousinade-attendee-form-modal')).toBeHidden();
+    } finally {
+      await memberCtx.close();
+    }
+
+    // Dépense de 60,50 € payée par l'organisateur, puis contrôle de l'API.
+    // Parts : organisateur 1 + Emma (enfant, portée par l'organisatrice) 1 + membre 0,5 = 2,5 parts.
+    // Part entière = 6050 × 2 / 5 = 2420 ; organisateur 4840, membre 1210 (exacts).
     await openFromList(page, cousinade.id, 'budget');
     await page.getByTestId('cousinade-budget-add-button').click();
     await page.getByTestId('cousinade-expense-form-label-input').fill('Courses');
     await page.getByTestId('cousinade-expense-form-amount-input').fill('60,50');
     await page.getByTestId('cousinade-expense-form-submit-button').click();
-    await expect(page.getByTestId('cousinade-budget-total')).toContainText('60,50');
+    await expect(page.getByTestId('cousinade-expense-form-modal')).toBeHidden();
 
-    // Deux adultes présents : 30,25 € chacun ; l'organisateur a payé, le membre doit 30,25 €
-    await expect(page.getByTestId('cousinade-budget-share')).toContainText('30,25');
+    const budget = (await getCousinade(admin.token, cousinade.id)).budget;
+    expect(budget.total_cents).toBe(6050);
+    expect(budget.total_shares).toBe(2.5);
+    expect(budget.full_share_cents).toBe(2420);
+    const balanceOf = (id: string) => budget.balances.find((b) => b.member.id === id)!;
+    expect(balanceOf(admin.memberId).balance_cents).toBe(1210);
+    expect(balanceOf(member.memberId).share_cents).toBe(1210);
+    expect(balanceOf(member.memberId).balance_cents).toBe(-1210);
+    await expect(page.getByTestId('cousinade-budget-total')).toContainText('60,50');
+    await expect(page.getByTestId('cousinade-budget-share')).toContainText('24,20');
+    await expect(page.getByTestId('cousinade-budget-share')).toContainText('2,5 parts');
+
+    // Le membre voit son solde et le virement à faire
+    const memberCtx2 = await browser.newContext({ storageState: STORAGE_FILE.member });
+    try {
+      const memberPage = await memberCtx2.newPage();
+      await openFromList(memberPage, cousinade.id, 'budget');
+      await expect(memberPage.getByTestId('cousinade-budget-my-balance')).toContainText('12,10');
+    } finally {
+      await memberCtx2.close();
+    }
+
+    // L'organisateur marque le remboursement (bouton à double tap)
     const transfer = page.locator('[data-testid^="cousinade-budget-transfer-"]').first();
-    await expect(transfer).toContainText('30,25');
-    // Bouton à double tap (armé puis confirmé)
+    await expect(transfer).toContainText('12,10');
     await page.locator('[data-testid^="cousinade-budget-reimburse-button-"]').first().click();
     await page.locator('[data-testid^="cousinade-budget-reimburse-button-"][data-testid$="-confirm"]').click();
     await expect(page.locator('[data-testid^="cousinade-budget-transfer-"]')).toHaveCount(0);
+  });
+
+  test('7b. une part des frais hors 0 / 0,5 / 1 est refusée (400)', async () => {
+    const cousinade = track(await createConfirmedCousinade(`E2E Cousinade part invalide ${Date.now()}`));
+    const { member } = readUsers();
+    const res = await apiRaw(member.token, 'PUT', `/cousinades/${cousinade.id}/attendees`, {
+      attendees: [{ member_id: member.memberId, status: 'yes', share: 0.7 }],
+    });
+    expect(res.status).toBe(400);
   });
 });
 

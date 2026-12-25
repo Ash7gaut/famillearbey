@@ -3,6 +3,8 @@
 export interface BudgetAttendee {
   status: 'yes' | 'maybe' | 'no';
   is_child: boolean;
+  /** 0, 0.5 ou 1 (NUMERIC : peut arriver en chaîne). */
+  share: number | string;
   member_id: string | null;
   responded_by: string | null;
 }
@@ -18,22 +20,23 @@ export interface BudgetResult {
   total_cents: number;
   adults: number;
   children: number;
-  adult_share_cents: number;
+  full_share_cents: number;
+  total_shares: number;
   balances: { member_id: string; paid_cents: number; share_cents: number; balance_cents: number }[];
   transfers: { from_id: string; to_id: string; amount_cents: number }[];
 }
 
-export function computeBudget(attendees: BudgetAttendee[], expenses: BudgetExpense[], childShare: number): BudgetResult {
+export function computeBudget(attendees: BudgetAttendee[], expenses: BudgetExpense[]): BudgetResult {
   const present = attendees.filter((a) => a.status === 'yes');
   const adults = present.filter((a) => !a.is_child).length;
 
-  // Poids en demi-parts (adulte = 2) pour rester en entiers.
+  // Poids en demi-parts (part entière = 2) pour rester en entiers.
   const weights = new Map<string, number>();
   let totalWeight = 0;
   for (const a of present) {
     // Un adulte de l'arbre porte sa part ; un enfant ou un invité est porté par celui qui a répondu.
     const bearer = !a.is_child && a.member_id ? a.member_id : (a.responded_by ?? a.member_id);
-    const weight = a.is_child ? Math.round(childShare * 2) : 2;
+    const weight = Math.round(Number(a.share) * 2);
     if (!bearer || weight === 0) continue;
     weights.set(bearer, (weights.get(bearer) ?? 0) + weight);
     totalWeight += weight;
@@ -59,7 +62,8 @@ export function computeBudget(attendees: BudgetAttendee[], expenses: BudgetExpen
     total_cents: total,
     adults,
     children: present.length - adults,
-    adult_share_cents: totalWeight ? Math.round((total * 2) / totalWeight) : 0,
+    full_share_cents: totalWeight ? Math.round((total * 2) / totalWeight) : 0,
+    total_shares: totalWeight / 2,
     balances: [],
     transfers: [],
   };

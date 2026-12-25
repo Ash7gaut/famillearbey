@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { Plus } from 'lucide-react';
 import { useAuthStore } from '../../stores/authStore';
 import { useCousinadeStore } from '../../stores/cousinadeStore';
 import { useFamilyStore } from '../../stores/familyStore';
 import { memberFullName, sortMembersByName } from '../profile/memberUtils';
 import type { CousinadeDetail } from '../../types/cousinade';
-import { formatEuros, parseEuros, personName, plural } from '../../lib/cousinadeUtils';
+import { formatEuros, parseEuros, personName } from '../../lib/cousinadeUtils';
 import { FormModal } from './Modal';
 import { BUTTON, ConfirmButton, EmptyState, ErrorBanner, Field, INPUT, PRIMARY, RowActions, SectionHeader, useAction } from './ui';
 
@@ -39,14 +40,14 @@ export function BudgetSection({ cousinade }: { cousinade: CousinadeDetail }) {
         <p className="text-sm text-ink-500">Total des dépenses</p>
         <p className="font-display text-3xl font-semibold text-ink-800" data-testid="cousinade-budget-total">{formatEuros(budget.total_cents)}</p>
         <p className="text-sm text-ink-600" data-testid="cousinade-budget-share">
-          {budget.adults + budget.children > 0
-            ? `${formatEuros(budget.adult_share_cents)} par adulte · ${plural(budget.adults, 'adulte')}, ${plural(budget.children, 'enfant')}`
-            : 'Le partage se fera dès que des personnes auront répondu « Je viens ».'}
+          {budget.total_shares > 0
+            ? `${formatEuros(budget.full_share_cents)} par part · ${budget.total_shares.toLocaleString('fr-FR')} ${budget.total_shares >= 2 ? 'parts' : 'part'}`
+            : 'Aucune part à partager pour l’instant : il faut des personnes présentes avec une part.'}
         </p>
-        {budget.children > 0 && (
-          <p className="text-sm text-ink-500">
-            {cousinade.child_share === 0 ? 'Les enfants ne paient pas.' : cousinade.child_share === 1 ? 'Un enfant compte comme un adulte.' : 'Un enfant compte pour la moitié d’un adulte.'}
-          </p>
+        {cousinade.phase !== 'cancelled' && (
+          <Link to={`/cousinade/${cousinade.id}/presents`} className="focus-ring inline-flex min-h-[44px] items-center text-sm text-warm-700 underline" data-testid="cousinade-budget-shares-link">
+            Changer une part dans « Qui vient »
+          </Link>
         )}
       </div>
 

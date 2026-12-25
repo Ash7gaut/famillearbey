@@ -18,8 +18,6 @@ CREATE TABLE IF NOT EXISTS cousinades (
   place_address     TEXT,
   practical_info    TEXT,
   rsvp_deadline     DATE,
-  -- Part d'un enfant dans le partage des frais (adulte = 1).
-  child_share       NUMERIC(2,1) NOT NULL DEFAULT 0.5,
   whatsapp_group_id UUID REFERENCES whatsapp_groups(id) ON DELETE SET NULL,
   album_id          UUID REFERENCES albums(id) ON DELETE SET NULL,
   cancel_reason     TEXT,
@@ -38,8 +36,7 @@ CREATE TABLE IF NOT EXISTS cousinades (
   CONSTRAINT cousinades_place_name_len CHECK (place_name IS NULL OR char_length(place_name) <= 150),
   CONSTRAINT cousinades_place_address_len CHECK (place_address IS NULL OR char_length(place_address) <= 300),
   CONSTRAINT cousinades_practical_info_len CHECK (practical_info IS NULL OR char_length(practical_info) <= 2000),
-  CONSTRAINT cousinades_cancel_reason_len CHECK (cancel_reason IS NULL OR char_length(cancel_reason) <= 500),
-  CONSTRAINT cousinades_child_share_value CHECK (child_share IN (0, 0.5, 1))
+  CONSTRAINT cousinades_cancel_reason_len CHECK (cancel_reason IS NULL OR char_length(cancel_reason) <= 500)
 );
 
 CREATE INDEX IF NOT EXISTS idx_cousinades_start_date ON cousinades (start_date);
@@ -105,6 +102,8 @@ CREATE TABLE IF NOT EXISTS cousinade_attendees (
   note         TEXT,
   responded_by UUID REFERENCES family_members(id) ON DELETE SET NULL,
   arrived_at   TIMESTAMPTZ,
+  -- Part dans le partage des frais, indépendante de l'âge : aucune, demie, entière.
+  share        NUMERIC(2,1) NOT NULL DEFAULT 1 CHECK (share IN (0, 0.5, 1)),
   created_at   TIMESTAMPTZ NOT NULL DEFAULT NOW(),
 
   CONSTRAINT cousinade_attendees_identity CHECK ((member_id IS NULL) <> (guest_name IS NULL)),

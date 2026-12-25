@@ -53,6 +53,8 @@ export interface Attendee {
   note: string | null;
   responded_by: PersonRef | null;
   arrived_at: string | null;
+  /** Part dans le partage des frais : 0, 0.5 ou 1. */
+  share: number;
   can_edit: boolean;
 }
 
@@ -133,7 +135,8 @@ export interface Budget {
   total_cents: number;
   adults: number;
   children: number;
-  adult_share_cents: number;
+  full_share_cents: number;
+  total_shares: number;
   balances: { member: PersonRef; paid_cents: number; share_cents: number; balance_cents: number }[];
   transfers: { from: PersonRef; to: PersonRef; amount_cents: number }[];
 }
@@ -142,7 +145,6 @@ export interface CousinadeDetail extends CousinadeBase {
   practical_info: string | null;
   rsvp_deadline: string | null;
   cancel_reason: string | null;
-  child_share: number;
   whatsapp_group_id: string | null;
   album_id: string | null;
   can_manage: boolean;

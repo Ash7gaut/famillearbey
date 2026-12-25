@@ -23,7 +23,6 @@ export interface CousinadeRow {
   place_address: string | null;
   practical_info: string | null;
   rsvp_deadline: string | null;
-  child_share: number;
   whatsapp_group_id: string | null;
   album_id: string | null;
   cancel_reason: string | null;
@@ -211,6 +210,7 @@ export interface AttendeeRow {
   note: string | null;
   responded_by: string | null;
   arrived_at: string | null;
+  share: number;
 }
 
 /** La personne a répondu elle-même : seuls elle et les organisateurs touchent à sa réponse. */
