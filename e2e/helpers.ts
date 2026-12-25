@@ -252,3 +252,98 @@ export async function mockLinkPreview(
     });
   });
 }
+
+// ── Cousinade ────────────────────────────────────────────────────────
+
+export type CousinadeAnswer = 'yes' | 'maybe' | 'no';
+
+/** Date YYYY-MM-DD du jour (fuseau Europe/Paris) décalé de `offset` jours. */
+export function parisDate(offset = 0): string {
+  const today = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Europe/Paris',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(new Date());
+  const d = new Date(`${today}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + offset);
+  return d.toISOString().slice(0, 10);
+}
+
+/** Sous-ensemble du CousinadeDetail utilisé par les tests (cf. docs/COUSINADE.md). */
+export interface CousinadeDto {
+  id: string;
+  title: string;
+  status: 'planning' | 'confirmed' | 'cancelled';
+  phase: 'planning' | 'confirmed' | 'live' | 'past' | 'cancelled';
+  can_manage: boolean;
+  can_delete: boolean;
+  poll_options: { id: string; kind: 'date' | 'place' }[];
+  attendees: {
+    id: string;
+    member: { id: string } | null;
+    guest_name: string | null;
+    status: CousinadeAnswer;
+    is_child: boolean;
+    diet: string | null;
+    nights: number;
+  }[];
+  items: { id: string; label: string; quantity: number; claimed: number }[];
+  rides: { id: string; seats: number; passenger_ids: string[] }[];
+  lodgings: { id: string; name: string; capacity: number; guest_ids: string[] }[];
+  tasks: { id: string; title: string }[];
+  expenses: { id: string; kind: 'expense' | 'reimbursement'; amount_cents: number }[];
+}
+
+/** Données de base d'une cousinade confirmable (dates + lieu renseignés), créée par `token`. */
+export function cousinadeInput(title: string, extra: Record<string, unknown> = {}) {
+  return {
+    title,
+    start_date: parisDate(30),
+    end_date: parisDate(31),
+    start_time: '12:00',
+    place_name: 'Chez Mamie',
+    place_address: '1 rue des Lilas, 35000 Rennes',
+    ...extra,
+  };
+}
+
+export function createCousinade(token: string, input: Record<string, unknown>) {
+  return apiCall<CousinadeDto>(token, 'POST', '/cousinades', input);
+}
+
+export function getCousinade(token: string, id: string) {
+  return apiCall<CousinadeDto>(token, 'GET', `/cousinades/${id}`);
+}
+
+export function setCousinadeStatus(token: string, id: string, status: 'planning' | 'confirmed' | 'cancelled') {
+  return apiCall<CousinadeDto>(token, 'PUT', `/cousinades/${id}/status`, { status });
+}
+
+export function answerCousinade(token: string, id: string, attendee: { member_id?: string; guest_name?: string; status: CousinadeAnswer; is_child?: boolean }) {
+  return apiCall<CousinadeDto>(token, 'PUT', `/cousinades/${id}/attendees`, { attendees: [attendee] });
+}
+
+/** Supprime une cousinade (créateur ou admin). Ignore les erreurs : le nettoyage ne doit pas casser un test. */
+export function deleteCousinade(token: string, id: string): Promise<void> {
+  return apiCall<null>(token, 'DELETE', `/cousinades/${id}`).then(
+    () => undefined,
+    () => undefined,
+  );
+}
+
+/** Crée une cousinade confirmée (administrateur créateur) et renvoie son détail. */
+export async function createConfirmedCousinade(title: string, extra: Record<string, unknown> = {}): Promise<CousinadeDto> {
+  const token = readUsers().admin.token;
+  const created = await createCousinade(token, cousinadeInput(title, extra));
+  return setCousinadeStatus(token, created.id, 'confirmed');
+}
+
+/** Identifiant d'attendee d'un membre (ou d'un invité par son nom) dans le détail. */
+export function attendeeIdOf(detail: CousinadeDto, key: { memberId: string } | { guestName: string }): string {
+  const found = detail.attendees.find((a) =>
+    'memberId' in key ? a.member?.id === key.memberId : a.guest_name === key.guestName,
+  );
+  if (!found) throw new Error(`Attendee introuvable : ${JSON.stringify(key)}`);
+  return found.id;
+}

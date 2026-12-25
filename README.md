@@ -229,6 +229,49 @@ Annuaire des groupes WhatsApp de la famille (remplace la Messagerie). Toutes les
 | POST    | `/api/v1/whatsapp-groups/:id/report-link`      | Signaler un lien cassé au créateur                       |
 
 Accès : « Toute la famille » par défaut, ou « Accès limité » à une liste de personnes (une tribu ajoutée copie ses membres au moment de l'ajout). Un groupe sans accès est invisible (404), sauf pour les admins qui voient et modifient tous les groupes. Les notifications push de l'ancienne messagerie sont supprimées (plus de variables `VAPID_*`).
+### Cousinade
+
+Organiser une cousinade, de l'idée aux comptes d'après-fête : sondage dates/lieux, présences (soi, proches sans compte, invités), qui apporte quoi, covoiturage, couchages, tâches, programme, annonces, partage des frais. Métier, droits et contrat d'API complet : [docs/COUSINADE.md](docs/COUSINADE.md). Migration : `supabase/migrations/018_cousinades.sql`. Toutes les routes exigent d'être connecté ; toute écriture renvoie le détail à jour (sauf la suppression).
+
+| Méthode | Route (préfixe `/api/v1/cousinades`) | Description |
+|---------|--------------------------------------|-------------|
+| GET / POST | `/` | Liste (résumés) / créer |
+| GET / PATCH / DELETE | `/:id` | Détail / modifier la fiche (organisateurs) / supprimer (créateur ou admin) |
+| PUT | `/:id/status` | Préparation, confirmée, annulée |
+| POST, DELETE | `/:id/poll-options[/:optionId]` | Options du sondage |
+| PUT / POST | `/:id/poll-options/:optionId/vote` / `choose` | Voter / retenir l'option |
+| PUT, DELETE | `/:id/attendees[/:attendeeId]` | Réponses (en lot) |
+| PUT | `/:id/attendees/:attendeeId/arrival` | Pointage jour J |
+| POST, PATCH, DELETE | `/:id/items[/:itemId]` (+ PUT `/claim`) | Qui apporte quoi |
+| POST, PATCH, DELETE | `/:id/rides[/:rideId]` (+ PUT, DELETE `/passengers/:attendeeId`) | Covoiturage |
+| POST, PATCH, DELETE | `/:id/lodgings[/:lodgingId]` (+ PUT, DELETE `/guests/:attendeeId`) | Couchages |
+| POST, PATCH, DELETE | `/:id/tasks[/:taskId]` | Tâches |
+| POST, PATCH, DELETE | `/:id/program[/:entryId]` | Programme |
+| POST, DELETE | `/:id/announcements[/:announcementId]` | Annonces |
+| POST, DELETE | `/:id/expenses[/:expenseId]` | Dépenses et remboursements |
+
+`GET /api/v1/calendar/:year/:month` renvoie aussi `cousinades` (datées, non annulées).
+
+```mermaid
+erDiagram
+    cousinades ||--o{ cousinade_organizers : ""
+    cousinades ||--o{ cousinade_poll_options : ""
+    cousinade_poll_options ||--o{ cousinade_poll_votes : ""
+    cousinades ||--o{ cousinade_attendees : "membre ou invité"
+    cousinades ||--o{ cousinade_items : ""
+    cousinade_items ||--o{ cousinade_item_claims : ""
+    cousinades ||--o{ cousinade_rides : ""
+    cousinade_rides ||--o{ cousinade_ride_passengers : ""
+    cousinades ||--o{ cousinade_lodgings : ""
+    cousinade_lodgings ||--o{ cousinade_lodging_guests : ""
+    cousinade_attendees ||--o{ cousinade_ride_passengers : ""
+    cousinade_attendees ||--o| cousinade_lodging_guests : ""
+    cousinades ||--o{ cousinade_tasks : ""
+    cousinades ||--o{ cousinade_program : ""
+    cousinades ||--o{ cousinade_announcements : ""
+    cousinades ||--o{ cousinade_expenses : ""
+```
+
 ## PWA
 
 L'app est installable (`frontend/public/manifest.json`, service worker `src/sw.ts`). Sur mobile/tablette uniquement (détection tactile `pointer: coarse` / userAgent / iPadOS, jamais sur ordinateur), pour un utilisateur connecté qui n'utilise pas la PWA installée, la modale `InstallPromptModal` (montée dans `Layout`) propose l'installation à chaque chargement ; sa fermeture ne vaut que pour la session. iOS : instructions manuelles en étapes numérotées avec illustrations SVG (Partager, puis « Sur l'écran d'accueil »), pas d'API d'installation. Android/Chrome/Edge : le manifest déclare `description` et `screenshots` (`frontend/public/screenshots/`, 4 captures `*-narrow.png` 390x844 et 2 `*-wide.png` 1280x800) pour l'interface d'installation enrichie ; ces PNG ne sont pas précachés par le service worker.

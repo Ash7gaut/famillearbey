@@ -31,12 +31,20 @@ export interface CalendarAlbum {
   cover_url: string | null;
 }
 
+export interface CalendarCousinade {
+  id: string;
+  title: string;
+  days: number[];
+  status: 'planning' | 'confirmed';
+}
+
 export interface CalendarMonth {
   year: number;
   month: number;
   birthdays: CalendarBirthday[];
   events: CalendarEvent[];
   albums: CalendarAlbum[];
+  cousinades: CalendarCousinade[];
 }
 
 export interface CreateEventInput {

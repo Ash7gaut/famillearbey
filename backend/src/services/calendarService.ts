@@ -2,10 +2,11 @@ import { supabase } from '../config/supabase.js';
 import { AppError } from '../middleware/errorHandler.js';
 import { filterAlbumsForViewer } from './albumAccessService.js';
 import { familyMemberService } from './familyMemberService.js';
-import { eventService } from './eventService.js';
+import { eventService, getEventDaysInMonth } from './eventService.js';
 import type {
   CalendarAlbum,
   CalendarBirthday,
+  CalendarCousinade,
   CalendarEvent,
   CalendarEventCreator,
   CalendarMonth,
@@ -46,13 +47,37 @@ function parseBirthdayDayAndMonth(birthDate: string): { day: number; month: numb
   };
 }
 
+/** Cousinades datées et non annulées qui touchent le mois. */
+async function getCousinadesForMonth(year: number, month: number): Promise<CalendarCousinade[]> {
+  const firstDay = new Date(Date.UTC(year, month - 1, 1)).toISOString().slice(0, 10);
+  const lastDay = new Date(Date.UTC(year, month, 0)).toISOString().slice(0, 10);
+  const { data, error } = await supabase
+    .from('cousinades')
+    .select('id, title, status, start_date, end_date')
+    .neq('status', 'cancelled')
+    .lte('start_date', lastDay)
+    .or(`end_date.gte.${firstDay},and(end_date.is.null,start_date.gte.${firstDay})`)
+    .order('start_date', { ascending: true });
+
+  if (error) throw new AppError(500, error.message, 'DB_ERROR');
+
+  return (data ?? [])
+    .map((c) => ({
+      id: c.id,
+      title: c.title,
+      days: getEventDaysInMonth(c.start_date, c.end_date, year, month),
+      status: c.status,
+    }))
+    .filter((c) => c.days.length > 0);
+}
+
 export const calendarService = {
   async getMonth(year: number, month: number, viewer?: FamilyMember): Promise<CalendarMonth> {
     if (month < 1 || month > 12) {
       throw new Error('Mois invalide');
     }
 
-    const [members, events, albumRows] = await Promise.all([
+    const [members, events, albumRows, cousinades] = await Promise.all([
       familyMemberService.getAll(),
       eventService.getForMonth(year, month),
       supabase
@@ -63,6 +88,7 @@ export const calendarService = {
           if (error) throw new AppError(500, error.message, 'DB_ERROR');
           return (data ?? []) as Album[];
         }),
+      getCousinadesForMonth(year, month),
     ]);
 
     const visibleAlbums = await filterAlbumsForViewer(albumRows, viewer?.id);
@@ -112,6 +138,7 @@ export const calendarService = {
       birthdays,
       events: eventsWithMeta,
       albums,
+      cousinades,
     };
   },
 };
