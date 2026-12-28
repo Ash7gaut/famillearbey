@@ -26,6 +26,12 @@
 - [ ] Appliquer `016_whatsapp_groups.sql` puis `017_remove_messaging.sql` sur Supabase
 - [ ] Tests Playwright de l'arbre (`e2e/arbre.spec.ts`)
 
+## En cours (`feat/backend-vercel`)
+
+- [x] Backend en fonction serverless Vercel, photos d'album envoyées directement dans Storage
+- [ ] Vérifier sur une preview Vercel (API, envoi de photos, emails, quiz)
+- [ ] Configurer les variables Vercel et supprimer `VITE_API_URL`
+
 ## À venir
 
 - [ ] Mur familial

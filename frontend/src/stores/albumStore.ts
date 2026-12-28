@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { requireSupabase } from '../lib/supabase';
 import { api } from '../services/api';
 import type { Album, AlbumVisibility, Photo } from '../types';
 
@@ -20,6 +21,13 @@ interface AlbumState {
   deleteAlbum: (id: string) => Promise<void>;
   uploadPhoto: (albumId: string, file: File, caption?: string) => Promise<Photo>;
   deletePhoto: (photoId: string) => Promise<void>;
+}
+
+/** Certains navigateurs ne renseignent pas le type des HEIC/HEIF/AVIF. */
+function imageContentType(file: File): string {
+  if (file.type) return file.type;
+  const ext = file.name.split('.').pop()?.toLowerCase();
+  return ext === 'heic' || ext === 'heif' || ext === 'avif' ? `image/${ext}` : '';
 }
 
 export const useAlbumStore = create<AlbumState>((set, get) => ({
@@ -75,7 +83,19 @@ export const useAlbumStore = create<AlbumState>((set, get) => ({
   },
 
   uploadPhoto: async (albumId, file, caption) => {
-    const photo = await api.upload<Photo>(`/photos/album/${albumId}`, file, caption ? { caption } : undefined);
+    // Envoi direct vers Storage (la fonction Vercel refuse les corps > 4,5 Mo), puis confirmation.
+    const contentType = imageContentType(file);
+    const { path, token } = await api.post<{ path: string; token: string }>(
+      `/photos/album/${albumId}/upload-url`,
+      { contentType, size: file.size },
+    );
+    // Storage retient le type du Blob, pas l'option : on le corrige s'il est vide (HEIC).
+    const body = file.type === contentType ? file : new Blob([file], { type: contentType });
+    const { error } = await requireSupabase()
+      .storage.from('albums')
+      .uploadToSignedUrl(path, token, body, { contentType });
+    if (error) throw new Error(error.message);
+    const photo = await api.post<Photo>(`/photos/album/${albumId}`, { path, caption });
     if (get().currentAlbum?.id === albumId) {
       set({ photos: [photo, ...get().photos] });
       if (!get().currentAlbum?.cover_url) {

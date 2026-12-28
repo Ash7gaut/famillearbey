@@ -35,7 +35,7 @@ famillearbey/
 └─────────────┘     JSON           └─────────────┘                     └──────────────┘
 ```
 
-- Le **frontend** ne parle jamais directement à Supabase en production (sauf upload Storage si besoin futur).
+- Le **frontend** passe par l'API pour les données. Exception : les photos d'album sont envoyées directement dans Storage avec une URL signée délivrée par l'API, qui vérifie ensuite l'objet (taille, type) avant de l'enregistrer.
 - Le **backend** centralise l'accès aux données via le service role key Supabase.
 - **Supabase Auth** (optionnel MVP) : middleware `auth` vérifie le JWT, lie `auth.users` → `family_members`.
 
@@ -86,8 +86,8 @@ famillearbey/
 - RLS activé sur toutes les tables (policies à affiner avec Auth)
 - CORS restreint au domaine frontend en production
 
-## Déploiement (futur)
+## Déploiement
 
-- **Frontend** : Vercel / Netlify
-- **Backend** : Railway / Render / Fly.io
+- **Frontend + API** : un seul projet Vercel. L'app Express est servie comme fonction serverless (`frontend/api/index.js`), et reste lançable en serveur classique (`backend/src/index.ts`, `docker-compose.dev.yml`).
+- **Sans état entre instances** : la réponse d'une question de quiz est chiffrée dans son identifiant (AES-256-GCM, 10 min, réutilisable) ; la limite de débit vaut par instance.
 - **Database** : Supabase Cloud

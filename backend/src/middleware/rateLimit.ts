@@ -3,9 +3,9 @@ import { AppError } from './errorHandler.js';
 import type { AuthRequest } from './auth.js';
 
 /**
- * Limiteur en mémoire par membre (fenêtre fixe). Suffisant pour une instance
- * unique et quelques dizaines d'utilisateurs ; à remplacer par un store partagé
- * si le backend passe en plusieurs instances.
+ * Limiteur en mémoire par membre (fenêtre fixe). Sur Vercel, la limite vaut par
+ * instance serverless (et repart à zéro à froid) : accepté pour quelques dizaines
+ * d'utilisateurs ; prévoir un store partagé si elle doit devenir stricte.
  */
 export function rateLimitPerMember(maxRequests: number, windowMs: number) {
   const hits = new Map<string, { count: number; resetAt: number }>();

@@ -30,6 +30,7 @@ export function AlbumDetailPage() {
   } = useAlbumStore();
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
   const [deletingAlbum, setDeletingAlbum] = useState(false);
+  const [uploadFailed, setUploadFailed] = useState(false);
   const [deletingPhotoId, setDeletingPhotoId] = useState<string | null>(null);
 
   useEffect(() => {
@@ -42,10 +43,11 @@ export function AlbumDetailPage() {
   const handleUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file || !id) return;
+    setUploadFailed(false);
     try {
       await uploadPhoto(id, file);
     } catch {
-      // erreur API
+      setUploadFailed(true);
     }
     if (fileInputRef.current) fileInputRef.current.value = '';
   };
@@ -170,6 +172,12 @@ export function AlbumDetailPage() {
           )}
         </div>
       </div>
+
+      {uploadFailed && (
+        <p className="text-sm text-red-600" role="alert" data-testid="album-photo-upload-error">
+          L'envoi de la photo a échoué (image de 10 Mo maximum).
+        </p>
+      )}
 
       {photos.length === 0 ? (
         <div className="card py-12 text-center" data-testid="album-photos-empty">

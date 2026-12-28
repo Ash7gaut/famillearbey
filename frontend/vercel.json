@@ -1,7 +1,19 @@
 {
+  "installCommand": "npm ci && npm ci --prefix ../backend",
+  "buildCommand": "npm run build --prefix ../backend && VITE_API_URL=/api/v1 npm run build",
+  "regions": ["cdg1"],
+  "functions": {
+    "api/index.js": {
+      "maxDuration": 30
+    }
+  },
   "rewrites": [
     {
-      "source": "/((?!assets/).*)",
+      "source": "/api/(.*)",
+      "destination": "/api/index"
+    },
+    {
+      "source": "/((?!assets/|api/).*)",
       "destination": "/index.html"
     }
   ]

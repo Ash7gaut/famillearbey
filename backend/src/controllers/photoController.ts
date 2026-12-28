@@ -28,14 +28,17 @@ export const photoController = {
     });
   },
 
-  async upload(req: AuthRequest, res: Response<ApiResponse<PhotoResponse>>) {
-    if (!req.file) {
-      throw new AppError(400, 'Fichier requis', 'MISSING_FILE');
-    }
-
+  async createUploadUrl(req: AuthRequest, res: Response<ApiResponse<{ path: string; token: string }>>) {
     const albumId = requireParam(req.params.albumId, 'albumId');
-    const { caption } = req.body;
-    const photo = await photoService.upload(albumId, req.file, req.member!, caption);
+    const { contentType, size } = req.body ?? {};
+    const data = await photoService.createUploadUrl(albumId, req.member!, contentType, size);
+    res.json({ data });
+  },
+
+  async upload(req: AuthRequest, res: Response<ApiResponse<PhotoResponse>>) {
+    const albumId = requireParam(req.params.albumId, 'albumId');
+    const { path, caption } = req.body ?? {};
+    const photo = await photoService.upload(albumId, path, req.member!, caption);
     const album = await albumService.getById(albumId, req.member!.id);
     res.status(201).json({
       data: { ...withPhotoMeta(photo, album, req.member), latest_comment: null },

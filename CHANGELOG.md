@@ -1,3 +1,16 @@
+## [Non publié] — feat/backend-vercel
+
+### Modifié
+- Le backend Express tourne en fonction serverless dans le projet Vercel du front (remplace Railway) ; il reste lançable en serveur classique. Node 22.
+- Photos d'album : envoi direct vers Supabase Storage par URL signée (`POST /photos/album/:id/upload-url` puis `POST /photos/album/:id` en JSON), sans perte de qualité ; l'ancien envoi multipart est retiré.
+- Images de groupe : réduites à 1024 px côté navigateur ; limite API des images de profil et de groupe : 4 Mo.
+- Quiz : la réponse est chiffrée dans l'identifiant de question (plus de mémoire serveur ; une question peut être rejouée pendant 10 min).
+- `SUPABASE_URL` retombe sur `VITE_SUPABASE_URL`, `APP_URL` sur les URL Vercel.
+
+### Corrigé
+- Un message s'affiche quand l'envoi d'une photo d'album échoue.
+- Ajout d'une photo dans un album « petite famille » : plus d'erreur après l'enregistrement.
+
 ## [Non publié] — feat/groupes-whatsapp
 
 ### Ajouté

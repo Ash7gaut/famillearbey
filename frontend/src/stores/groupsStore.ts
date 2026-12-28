@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { resizeImage } from '../lib/cropImage';
 import { api } from '../services/api';
 import type { WhatsAppGroup } from '../types';
 
@@ -68,7 +69,8 @@ export const useGroupsStore = create<GroupsState>((set, get) => {
       await get().fetchGroups();
     },
 
-    uploadImage: async (id, file) => upsert(await api.upload<WhatsAppGroup>(`/whatsapp-groups/${id}/image`, file)),
+    uploadImage: async (id, file) =>
+      upsert(await api.upload<WhatsAppGroup>(`/whatsapp-groups/${id}/image`, await resizeImage(file))),
 
     setJoined: async (id, joined) => {
       upsert(await api.put<WhatsAppGroup>(`/whatsapp-groups/${id}/joined`, { joined }));

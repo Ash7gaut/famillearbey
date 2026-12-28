@@ -186,6 +186,22 @@ npm run dev
 
 App disponible sur `http://localhost:5173`
 
+## Déploiement (Vercel)
+
+Un seul projet Vercel (Root Directory `frontend`, Node 22) sert le front et l'API : `frontend/api/index.js` expose l'app Express de `backend/` sous `/api/v1` (configuration dans `frontend/vercel.json`, région `cdg1`). L'option « Include source files outside of the Root Directory » doit rester activée.
+
+| Variable | Remarque |
+|----------|----------|
+| `SUPABASE_SERVICE_ROLE_KEY` | secrète, jamais préfixée `VITE_` |
+| `RESEND_API_KEY`, `EMAIL_FROM` | envoi des emails |
+| `ADMIN_SECRET` | seulement si utilisé |
+| `APP_URL` | environnement **Production** uniquement (en preview, l'URL de la branche est utilisée) |
+| `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` | déjà définies ; l'API réutilise `VITE_SUPABASE_URL` |
+
+`VITE_API_URL` est inutile sur Vercel : le `buildCommand` la force à `/api/v1` (même domaine), même si elle est définie dans le projet.
+
+Les photos d'album sont envoyées directement du navigateur vers Supabase Storage (Vercel limite les requêtes à 4,5 Mo) ; les images de profil et de groupe passent par l'API, réduites côté navigateur (4 Mo max).
+
 ## API (MVP)
 
 | Méthode | Endpoint                        | Description              |
@@ -198,7 +214,8 @@ App disponible sur `http://localhost:5173`
 | GET     | `/api/v1/albums`                | Liste des albums         |
 | POST    | `/api/v1/albums`                | Créer un album           |
 | GET     | `/api/v1/photos/album/:id`      | Photos d'un album        |
-| POST    | `/api/v1/photos/album/:id`      | Upload photo (multipart) |
+| POST    | `/api/v1/photos/album/:id/upload-url` | `{ contentType, size }` -> `{ path, token }` : URL d'envoi signée (image, 10 Mo max, pas de SVG) |
+| POST    | `/api/v1/photos/album/:id`      | `{ path, caption? }` : enregistre la photo envoyée dans Storage (409 si déjà enregistrée) |
 
 ### Secret Santa : listes de souhaits
 

@@ -1,21 +1,11 @@
-import { randomUUID } from 'crypto';
 import { AppError } from '../middleware/errorHandler.js';
 import type { FamilyMember, Relationship } from '../types/index.js';
 import type { QuizAnswerResult, QuizQuestion, QuizQuestionType } from '../types/quiz.js';
 import { familyMemberService } from './familyMemberService.js';
 import { relationshipService } from './relationshipService.js';
+import { openQuizAnswer, sealQuizAnswer } from '../utils/quizToken.js';
 
-const QUESTION_TTL_MS = 10 * 60 * 1000;
 const OPTION_COUNT = 4;
-
-interface StoredQuestion {
-  correctOptionId: string;
-  correctLabel: string;
-  explanation?: string;
-  expiresAt: number;
-}
-
-const questionStore = new Map<string, StoredQuestion>();
 
 function memberLabel(m: FamilyMember): string {
   return `${m.first_name} ${m.last_name}`;
@@ -112,34 +102,18 @@ function getSpouses(
     });
 }
 
-function storeQuestion(
+function sealQuestion(
   correctOptionId: string,
   correctLabel: string,
   explanation?: string,
 ): string {
-  const id = randomUUID();
-  questionStore.set(id, {
-    correctOptionId,
-    correctLabel,
-    explanation,
-    expiresAt: Date.now() + QUESTION_TTL_MS,
-  });
-  return id;
-}
-
-function purgeExpired() {
-  const now = Date.now();
-  for (const [id, q] of questionStore) {
-    if (q.expiresAt < now) questionStore.delete(id);
-  }
+  return sealQuizAnswer({ correctOptionId, correctLabel, explanation });
 }
 
 type QuestionBuilder = () => QuizQuestion | null;
 
 export const quizService = {
   async generateQuestion(): Promise<QuizQuestion> {
-    purgeExpired();
-
     const [members, relationships] = await Promise.all([
       familyMemberService.getAll(),
       relationshipService.getAll(),
@@ -164,7 +138,7 @@ export const quizService = {
         const options = buildOptions(member, members);
         const correctLabel = memberLabel(member);
         return {
-          id: storeQuestion(
+          id: sealQuestion(
             member.id,
             correctLabel,
             `${member.first_name} est bien né(e) le ${formatBirthDate(member.birth_date!)}.`,
@@ -183,7 +157,7 @@ export const quizService = {
         const options = buildYearOptions(year, members);
         const correctLabel = String(year);
         return {
-          id: storeQuestion(
+          id: sealQuestion(
             correctLabel,
             correctLabel,
             `${member.first_name} ${member.last_name} est né(e) en ${year}.`,
@@ -203,7 +177,7 @@ export const quizService = {
           const options = buildOptions(parent, members);
           const correctLabel = memberLabel(parent);
           return {
-            id: storeQuestion(
+            id: sealQuestion(
               parent.id,
               correctLabel,
               `${correctLabel} est parent de ${member.first_name}.`,
@@ -224,7 +198,7 @@ export const quizService = {
           const options = buildOptions(spouse, members);
           const correctLabel = memberLabel(spouse);
           return {
-            id: storeQuestion(
+            id: sealQuestion(
               spouse.id,
               correctLabel,
               `${member.first_name} et ${spouse.first_name} sont conjoints.`,
@@ -253,23 +227,17 @@ export const quizService = {
     return question;
   },
 
-  checkAnswer(questionId: string, selectedOptionId: string): QuizAnswerResult {
-    purgeExpired();
-
-    const stored = questionStore.get(questionId);
-    if (!stored) {
+  checkAnswer(questionId: unknown, selectedOptionId: string): QuizAnswerResult {
+    const answer = openQuizAnswer(questionId);
+    if (!answer) {
       throw new AppError(404, 'Question expirée ou introuvable', 'QUESTION_NOT_FOUND');
     }
 
-    questionStore.delete(questionId);
-
-    const correct = stored.correctOptionId === selectedOptionId;
-
     return {
-      correct,
-      correctOptionId: stored.correctOptionId,
-      correctLabel: stored.correctLabel,
-      explanation: stored.explanation,
+      correct: answer.correctOptionId === selectedOptionId,
+      correctOptionId: answer.correctOptionId,
+      correctLabel: answer.correctLabel,
+      explanation: answer.explanation,
     };
   },
 };
