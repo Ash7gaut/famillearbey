@@ -23,6 +23,8 @@ import { GuestHubPage } from './pages/GuestHubPage';
 import { ProfilePage } from './pages/ProfilePage';
 import { CalendarPage } from './pages/CalendarPage';
 import { GroupsPage } from './pages/GroupsPage';
+import { CousinadesPage } from './pages/CousinadesPage';
+import { CousinadePage } from './pages/CousinadePage';
 import { useAuthStore } from './stores/authStore';
 
 function AuthInit({ children }: { children: React.ReactNode }) {
@@ -54,6 +56,9 @@ export default function App() {
               <Route path="albums" element={<AlbumsPage />} />
               <Route path="albums/:id" element={<AlbumDetailPage />} />
               <Route path="quiz" element={<QuizPage />} />
+              <Route path="cousinade" element={<CousinadesPage />} />
+              <Route path="cousinade/:id" element={<CousinadePage />} />
+              <Route path="cousinade/:id/:section" element={<CousinadePage />} />
               <Route path="secret-santa" element={<SecretSantaPage />} />
               <Route path="secret-santa/new" element={<SecretSantaNewPage />} />
               <Route path="secret-santa/:id" element={<SecretSantaDetailPage />} />

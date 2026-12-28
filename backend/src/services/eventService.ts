@@ -3,7 +3,7 @@ import { AppError } from '../middleware/errorHandler.js';
 import type { CreateEventInput, CalendarEvent } from '../types/calendar.js';
 import type { FamilyMember } from '../types/index.js';
 
-function getEventDaysInMonth(
+export function getEventDaysInMonth(
   startDate: string,
   endDate: string | null,
   year: number,

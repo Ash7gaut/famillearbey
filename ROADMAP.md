@@ -32,6 +32,11 @@
 - [ ] Vérifier sur une preview Vercel (API, envoi de photos, emails, quiz)
 - [ ] Configurer les variables Vercel et supprimer `VITE_API_URL`
 
+## Cousinade
+
+- [x] Module Cousinade : sondage, présences, à apporter, covoiturage, couchages, tâches, programme, annonces, budget, calendrier
+- [x] Appliquer `018_cousinades.sql` sur Supabase AVANT de déployer
+
 ## À venir
 
 - [ ] Mur familial

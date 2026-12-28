@@ -150,6 +150,11 @@ async function getOne(groupId: string, actor: Actor): Promise<WhatsAppGroup> {
 }
 
 export const whatsappGroupService = {
+  /** 404 si le groupe n'existe pas ou n'est pas accessible au membre. */
+  async assertAccess(groupId: string, actor: Actor): Promise<void> {
+    await requireAccess(groupId, actor);
+  },
+
   /** Groupes visibles par le membre : épinglés d'abord, puis par nom. */
   async list(actor: Actor): Promise<WhatsAppGroup[]> {
     const { data: groups, error } = await supabase
