@@ -1,7 +1,6 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { Search } from 'lucide-react';
 import { useFamilyStore } from '../stores/familyStore';
-import { BackLink } from '../components/ui/BackLink';
 import { LoadingSpinner } from '../components/ui/LoadingSpinner';
 import { ErrorMessage } from '../components/ui/ErrorMessage';
 import { MemberAvatar } from '../components/profile/MemberAvatar';
@@ -60,7 +59,6 @@ export function TreePage() {
 
   return (
     <div className="space-y-6" data-testid="tree-page">
-      <BackLink to="/groupes" label="Groupes" data-testid="tree-back-link" />
       <div>
         <h1 className="page-title" data-testid="tree-title">
           Arbre généalogique

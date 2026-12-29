@@ -3,7 +3,6 @@ import { Navigate, Link } from 'react-router-dom';
 import { useAuthStore } from '../stores/authStore';
 import { api } from '../services/api';
 import type { FamilyMember } from '../types';
-import { BackLink } from '../components/ui/BackLink';
 import { LoadingSpinner } from '../components/ui/LoadingSpinner';
 import { MemberSelect } from '../components/ui/MemberSelect';
 
@@ -86,7 +85,6 @@ export function AdminPage() {
 
   return (
     <div className="mx-auto max-w-2xl space-y-8" data-testid="admin-page">
-      <BackLink to="/groupes" label="Groupes" data-testid="admin-back-link" />
       <div>
         <h1 className="page-title" data-testid="admin-title">Administration</h1>
         <p className="mt-1 text-sm text-arbey-600">Gérer les invitations et demandes d'accès</p>

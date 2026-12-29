@@ -33,7 +33,7 @@ export function AlbumVisibilityOption({
 
   return (
     <label
-      className={`flex cursor-pointer gap-3 rounded-xl border p-3 transition ${
+      className={`flex cursor-pointer gap-3 rounded-xl border p-3 transition focus-within:ring-2 focus-within:ring-warm-600/40 ${
         selected
           ? 'border-warm-400 bg-warm-50/80 ring-1 ring-warm-200'
           : 'border-cream-300 bg-cream-50 hover:border-cream-400'

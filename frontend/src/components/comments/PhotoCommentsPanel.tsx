@@ -75,7 +75,7 @@ export function PhotoCommentsPanel({ photoId }: PhotoCommentsPanelProps) {
   }
 
   return (
-    <div data-testid="comments-panel" className="flex h-full min-h-0 flex-col border-t border-cream-300/70 bg-cream-50 sm:w-80 sm:border-l sm:border-t-0 lg:w-96">
+    <div data-testid="comments-panel" className="flex h-full min-h-0 w-full flex-col bg-cream-50">
       <div className="border-b border-cream-300/60 px-4 py-3">
         <div className="flex items-center gap-2 text-sm font-medium text-ink-700">
           <MessageCircle className="h-4 w-4 text-ink-500" strokeWidth={2} />
@@ -91,7 +91,7 @@ export function PhotoCommentsPanel({ photoId }: PhotoCommentsPanelProps) {
         ) : (
           <ul className="space-y-3" data-testid="comment-list">
             {comments.map((comment) => (
-              <li key={comment.id} data-testid={`comment-${comment.id}`} className="group flex gap-2.5">
+              <li key={comment.id} data-testid={`comment-${comment.id}`} className="flex gap-2.5">
                 <Link to={`/profil/${comment.author.id}`} className="shrink-0" data-testid={`comment-avatar-link-${comment.id}`}>
                   <MemberAvatar member={comment.author} size="sm" />
                 </Link>
@@ -112,10 +112,11 @@ export function PhotoCommentsPanel({ photoId }: PhotoCommentsPanelProps) {
                         type="button"
                         onClick={() => void handleDelete(comment.id)}
                         data-testid={`comment-delete-button-${comment.id}`}
-                        className="focus-ring inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-ink-400 opacity-0 transition hover:bg-red-50 hover:text-red-600 group-hover:opacity-100"
+                        className="focus-ring inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-ink-400 transition hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/50"
                         title="Supprimer"
+                        aria-label="Supprimer le commentaire"
                       >
-                        <Trash2 className="h-3.5 w-3.5" strokeWidth={2} />
+                        <Trash2 className="h-4 w-4" strokeWidth={2} />
                       </button>
                     )}
                   </div>
@@ -136,10 +137,11 @@ export function PhotoCommentsPanel({ photoId }: PhotoCommentsPanelProps) {
               onChange={(e) => setContent(e.target.value)}
               rows={2}
               placeholder="Ajouter un commentaire…"
-              className="input-field resize-none text-sm"
+              aria-label="Votre commentaire"
+              className="input-field resize-none !text-base sm:!text-sm"
             />
             {error && <p className="text-xs text-red-600" data-testid="comment-error">{error}</p>}
-            <button type="submit" disabled={submitting || !content.trim()} className="btn-primary w-full" data-testid="comment-submit-button">
+            <button type="submit" disabled={submitting || !content.trim()} className="btn-primary min-h-[44px] w-full" data-testid="comment-submit-button">
               {submitting ? 'Envoi…' : 'Commenter'}
             </button>
           </form>

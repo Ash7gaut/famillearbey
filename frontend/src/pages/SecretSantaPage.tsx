@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../services/api';
 import type { SecretSantaGroupSummary } from '../types/secretSanta';
-import { BackLink } from '../components/ui/BackLink';
 import { LoadingSpinner } from '../components/ui/LoadingSpinner';
 import { ErrorMessage } from '../components/ui/ErrorMessage';
 import { useAuthReady } from '../hooks/useAuthReady';
@@ -56,7 +55,6 @@ export function SecretSantaPage() {
 
   return (
     <div className="space-y-6" data-testid="secret-santa-page">
-      <BackLink to="/groupes" label="Groupes" data-testid="secret-santa-back-link" />
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <h1 className="page-title" data-testid="secret-santa-title">Secret Santa</h1>

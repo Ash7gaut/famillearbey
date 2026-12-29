@@ -10,7 +10,6 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import { BackLink } from '../components/ui/BackLink';
 import { LoadingSpinner } from '../components/ui/LoadingSpinner';
 import { ErrorMessage } from '../components/ui/ErrorMessage';
 import { PhotoLightbox } from '../components/ui/PhotoLightbox';
@@ -218,11 +217,9 @@ export function ProfilePage() {
           src={member.photo_url}
           alt={`Photo de ${member.first_name} ${member.last_name}`}
           onClose={() => setPhotoLightboxOpen(false)}
-          size="compact"
         />
       )}
 
-      <BackLink to="/groupes" label="Groupes" data-testid="profile-back-link" />
 
       <section data-testid="profile-header" className="relative overflow-hidden rounded-3xl border border-cream-300/60 bg-cream-50/90 p-6 shadow-warm sm:p-8">
         <div className="absolute -right-10 -top-10 h-36 w-36 rounded-full bg-warm-200/25 blur-2xl" aria-hidden />

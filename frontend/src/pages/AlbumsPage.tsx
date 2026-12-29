@@ -1,202 +1,101 @@
-import { useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Plus } from 'lucide-react';
 import { useAlbumStore } from '../stores/albumStore';
 import { AlbumCard } from '../components/albums/AlbumCard';
-import {
-  AlbumFilters,
-  filterAlbums,
-  type AlbumCreatorFilter,
-  type AlbumVisibilityFilter,
-} from '../components/albums/AlbumFilters';
-import { AlbumVisibilityOption } from '../components/albums/AlbumVisibilityBadge';
-import { BackLink } from '../components/ui/BackLink';
-import { LoadingSpinner } from '../components/ui/LoadingSpinner';
+import { AlbumFormModal } from '../components/albums/AlbumFormModal';
+import { AlbumToolbar, filterAlbums, NO_FILTERS } from '../components/albums/AlbumFilters';
+import { groupAlbumsByYear } from '../components/albums/albumUtils';
 import { ErrorMessage } from '../components/ui/ErrorMessage';
 import { useAuthReady } from '../hooks/useAuthReady';
-import type { AlbumVisibility } from '../types';
+
+const GRID = 'grid grid-cols-2 gap-x-3 gap-y-4 sm:gap-x-4 lg:grid-cols-3';
 
 export function AlbumsPage() {
-  const { albums, loading, error, fetchAlbums, createAlbum } = useAlbumStore();
-  const { isAuthenticated, member } = useAuthReady();
+  const { albums, albumsLoaded, error, fetchAlbums } = useAlbumStore();
+  const { member } = useAuthReady();
   const [showForm, setShowForm] = useState(false);
-  const [visibilityFilter, setVisibilityFilter] = useState<AlbumVisibilityFilter>('all');
-  const [creatorFilter, setCreatorFilter] = useState<AlbumCreatorFilter>('all');
-  const [title, setTitle] = useState('');
-  const [description, setDescription] = useState('');
-  const [eventDate, setEventDate] = useState('');
-  const [visibility, setVisibility] = useState<AlbumVisibility>('family');
-  const [creating, setCreating] = useState(false);
+  const [filters, setFilters] = useState(NO_FILTERS);
+  const newButtonRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     fetchAlbums();
   }, [fetchAlbums]);
 
   const filteredAlbums = useMemo(
-    () => filterAlbums(albums, visibilityFilter, creatorFilter, member?.id),
-    [albums, visibilityFilter, creatorFilter, member?.id],
+    () => filterAlbums(albums, filters, member?.id),
+    [albums, filters, member?.id],
   );
 
-  const handleCreate = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!title.trim() || !isAuthenticated) return;
-    setCreating(true);
-    try {
-      await createAlbum({
-        title,
-        description: description || undefined,
-        event_date: eventDate || undefined,
-        visibility,
-      });
-      setTitle('');
-      setDescription('');
-      setEventDate('');
-      setVisibility('family');
-      setShowForm(false);
-    } catch {
-      // erreur gérée par le store
-    } finally {
-      setCreating(false);
-    }
+  const closeForm = () => {
+    setShowForm(false);
+    newButtonRef.current?.focus();
   };
 
   return (
-    <div className="space-y-6" data-testid="albums-page">
-      <BackLink to="/groupes" label="Groupes" data-testid="albums-back-link" />
-      <div className="flex items-center justify-between gap-4">
-        <div>
-          <h1 className="page-title" data-testid="albums-title">Albums photos</h1>
-          <p className="page-subtitle">
-            Souvenirs de la famille, album par album.
-          </p>
-        </div>
-        {isAuthenticated ? (
-          <button type="button" onClick={() => setShowForm(!showForm)} className="btn-primary shrink-0" data-testid="albums-new-button">
-            + Nouvel album
-          </button>
-        ) : (
-          <Link to="/login" className="btn-secondary shrink-0" data-testid="albums-login-link">
-            Se connecter pour créer
-          </Link>
-        )}
+    <div className="space-y-4" data-testid="albums-page">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="page-title" data-testid="albums-title">Albums photos</h1>
+        <button
+          ref={newButtonRef}
+          type="button"
+          onClick={() => setShowForm(true)}
+          className="btn-primary min-h-[44px] shrink-0"
+          data-testid="albums-new-button"
+        >
+          <Plus className="h-4 w-4" aria-hidden />
+          Nouvel album
+        </button>
       </div>
 
-      {showForm && (
-        <form onSubmit={handleCreate} className="card space-y-4" data-testid="album-form">
-          <div>
-            <label htmlFor="title" className="mb-1 block text-sm font-medium text-arbey-700">
-              Titre
-            </label>
-            <input
-              id="title"
-              data-testid="album-title-input"
-              type="text"
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              placeholder="Noël Arbey 2026"
-              className="w-full rounded-xl border border-arbey-200 px-4 py-2.5 text-sm focus:border-arbey-400 focus:outline-none focus:ring-2 focus:ring-arbey-100"
-              required
-            />
-          </div>
-          <div>
-            <label htmlFor="event-date" className="mb-1 block text-sm font-medium text-arbey-700">
-              Date de l&apos;événement (optionnel)
-            </label>
-            <input
-              id="event-date"
-              data-testid="album-event-date-input"
-              type="date"
-              value={eventDate}
-              onChange={(e) => setEventDate(e.target.value)}
-              className="w-full max-w-xs rounded-xl border border-arbey-200 px-4 py-2.5 text-sm focus:border-arbey-400 focus:outline-none focus:ring-2 focus:ring-arbey-100"
-            />
-            <p className="mt-1 text-xs text-ink-400">Affichée sur le calendrier familial.</p>
-          </div>
-          <div>
-            <label htmlFor="description" className="mb-1 block text-sm font-medium text-arbey-700">
-              Description
-            </label>
-            <textarea
-              id="description"
-              data-testid="album-description-input"
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              placeholder="Un moment inoubliable en famille..."
-              rows={2}
-              className="w-full resize-none rounded-xl border border-arbey-200 px-4 py-2.5 text-sm focus:border-arbey-400 focus:outline-none focus:ring-2 focus:ring-arbey-100"
-            />
-          </div>
-          <fieldset className="space-y-2">
-            <legend className="mb-1 text-sm font-medium text-arbey-700">Qui peut voir cet album ?</legend>
-            <AlbumVisibilityOption
-              value="family"
-              selected={visibility === 'family'}
-              onChange={setVisibility}
-            />
-            <AlbumVisibilityOption
-              value="close_family"
-              selected={visibility === 'close_family'}
-              onChange={setVisibility}
-            />
-          </fieldset>
-          <div className="flex gap-3">
-            <button type="submit" disabled={creating} className="btn-primary" data-testid="album-submit-button">
-              {creating ? 'Création...' : 'Créer'}
-            </button>
-            <button type="button" onClick={() => setShowForm(false)} className="btn-secondary" data-testid="album-cancel-button">
-              Annuler
-            </button>
-          </div>
-        </form>
-      )}
+      {showForm && <AlbumFormModal onClose={closeForm} />}
 
-      {loading && <LoadingSpinner data-testid="albums-loading-spinner" />}
       {error && <ErrorMessage message={error} onRetry={fetchAlbums} />}
 
-      {!loading && !error && albums.length > 0 && (
-        <AlbumFilters
-          albums={albums}
-          visibilityFilter={visibilityFilter}
-          creatorFilter={creatorFilter}
-          currentMemberId={member?.id}
-          onVisibilityChange={setVisibilityFilter}
-          onCreatorChange={setCreatorFilter}
-        />
-      )}
-
-      {!loading && !error && (
-        albums.length === 0 ? (
-          <div className="card py-12 text-center" data-testid="albums-empty">
-            <p className="mb-3 text-4xl">📸</p>
-            <p className="text-arbey-600">Aucun album pour l'instant. Créez le premier !</p>
+      {!albumsLoaded && albums.length === 0 ? (
+        !error && (
+          <div className={GRID} data-testid="albums-loading-spinner" role="status" aria-label="Chargement des albums">
+            {[0, 1, 2, 3, 4, 5].map((n) => (
+              <div key={n} className="motion-safe:animate-pulse" aria-hidden>
+                <div className="aspect-square rounded-2xl bg-cream-300/70 sm:aspect-[4/3]" />
+                <div className="mt-2 h-4 w-3/4 rounded bg-cream-300/70" />
+                <div className="mt-1 h-3 w-1/2 rounded bg-cream-300/70" />
+              </div>
+            ))}
           </div>
-        ) : filteredAlbums.length === 0 ? (
-          <div className="card py-12 text-center" data-testid="albums-filtered-empty">
-            <p className="text-arbey-600">Aucun album ne correspond à ces filtres.</p>
-            <button
-              type="button"
-              onClick={() => {
-                setVisibilityFilter('all');
-                setCreatorFilter('all');
-              }}
-              className="btn-secondary mt-4"
-              data-testid="albums-reset-filters-button"
-            >
-              Réinitialiser les filtres
-            </button>
-          </div>
-        ) : (
-          <>
-            <p className="text-sm text-ink-500" data-testid="albums-count">
-              {filteredAlbums.length} album{filteredAlbums.length > 1 ? 's' : ''}
-              {filteredAlbums.length !== albums.length && ` sur ${albums.length}`}
-            </p>
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3" data-testid="album-list">
-              {filteredAlbums.map((album) => (
-                <AlbumCard key={album.id} album={album} />
+        )
+      ) : albums.length === 0 ? (
+        <div className="card py-12 text-center" data-testid="albums-empty">
+          <p className="text-ink-600">Rassemblez ici les photos d'un moment de famille.</p>
+          <button type="button" onClick={() => setShowForm(true)} className="btn-primary mt-4 min-h-[44px]" data-testid="albums-empty-new-button">
+            <Plus className="h-4 w-4" aria-hidden />
+            Créer un album
+          </button>
+        </div>
+      ) : (
+        <>
+          <AlbumToolbar albums={albums} filters={filters} currentMemberId={member?.id} onChange={setFilters} />
+          {filteredAlbums.length === 0 ? (
+            <div className="card py-12 text-center" data-testid="albums-filtered-empty">
+              <p className="text-ink-600">Aucun album ne correspond à votre recherche.</p>
+              <button type="button" onClick={() => setFilters(NO_FILTERS)} className="btn-secondary mt-4 min-h-[44px]" data-testid="albums-reset-filters-button">
+                Tout réafficher
+              </button>
+            </div>
+          ) : (
+            <div className="space-y-6" data-testid="album-list">
+              {groupAlbumsByYear(filteredAlbums).map(([year, yearAlbums]) => (
+                <section key={year} className="space-y-3" data-testid={`albums-year-${year}`}>
+                  <h2 className="font-display text-lg font-semibold">{year}</h2>
+                  <div className={GRID}>
+                    {yearAlbums.map((album) => (
+                      <AlbumCard key={album.id} album={album} />
+                    ))}
+                  </div>
+                </section>
               ))}
             </div>
-          </>
-        )
+          )}
+        </>
       )}
     </div>
   );

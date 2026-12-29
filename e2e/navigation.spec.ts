@@ -57,3 +57,24 @@ test.describe('Groupes : vue principale (remplace la Messagerie)', () => {
     await expect(page.locator('a[href="/messagerie"]')).toHaveCount(0);
   });
 });
+test.describe('Pages sans lien « < Groupes »', () => {
+  test.use({ storageState: STORAGE_FILE.admin });
+
+  const pages = [
+    ['/albums', 'albums-page'],
+    ['/tree', 'tree-page'],
+    ['/calendrier', 'calendar-page'],
+    ['/quiz', 'quiz-page'],
+    ['/secret-santa', 'secret-santa-page'],
+    ['/profil', 'profile-page'],
+    ['/admin', 'admin-page'],
+  ];
+
+  for (const [url, testId] of pages) {
+    test(`${url} n'affiche plus de lien vers les groupes`, async ({ page }) => {
+      await page.goto(url);
+      await expect(page.getByTestId(testId)).toBeVisible();
+      await expect(page.getByTestId(testId).locator('a[href="/groupes"]')).toHaveCount(0);
+    });
+  }
+});

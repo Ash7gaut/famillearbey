@@ -1,6 +1,5 @@
 import { useEffect } from 'react';
 import { useQuizStore } from '../stores/quizStore';
-import { BackLink } from '../components/ui/BackLink';
 import { LoadingSpinner } from '../components/ui/LoadingSpinner';
 import { ErrorMessage } from '../components/ui/ErrorMessage';
 
@@ -35,7 +34,6 @@ export function QuizPage() {
 
   return (
     <div className="mx-auto max-w-lg space-y-6" data-testid="quiz-page">
-      <BackLink to="/groupes" label="Groupes" data-testid="quiz-back-link" />
       <div className="text-center">
         <p className="text-4xl mb-2">🧠</p>
         <h1 className="page-title" data-testid="quiz-title">Quiz familial</h1>
