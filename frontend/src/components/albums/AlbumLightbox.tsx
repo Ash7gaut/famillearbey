@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ChevronLeft, ChevronRight, Download, MessageCircle, Trash2, X } from 'lucide-react';
 import type { Photo } from '../../types';
@@ -13,10 +13,30 @@ interface AlbumLightboxProps {
   onDelete: (photoId: string) => void;
 }
 
-const SWIPE_DISTANCE = 50;
+/** Balayage : passage à la voisine au-delà de 20 % de la largeur, ou sur un geste vif. */
+const SWIPE_RATIO = 0.2;
+const FLICK_SPEED = 0.4; // px/ms
+const FLICK_DISTANCE = 20;
+const SLIDE_GAP = 16;
+const SLIDE_MS = 220;
 
 const BUTTON =
   'inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-white outline-none hover:bg-white/15 focus-visible:ring-2 focus-visible:ring-white disabled:opacity-50';
+
+/** À la souris : visibles. Au doigt : on balaie, elles restent pour les lecteurs d'écran et le clavier. */
+const ARROW = `${BUTTON} absolute top-1/2 -translate-y-1/2 bg-black/50 [@media(pointer:coarse)]:[&:not(:focus-visible)]:sr-only`;
+
+interface Swipe {
+  id: number;
+  x: number;
+  y: number;
+  /** Décalage de la piste au début du geste (animation précédente interrompue). */
+  base: number;
+  offset: number;
+  horizontal: boolean;
+  /** Point récent, pour mesurer la vitesse au relâchement. */
+  sample: { x: number; time: number };
+}
 
 /** Visionneuse plein écran : photo sur fond noir, commentaires repliés sur mobile, à droite sur desktop. */
 export function AlbumLightbox({ photos, index, deleting, onClose, onSelect, onDelete }: AlbumLightboxProps) {
@@ -26,7 +46,10 @@ export function AlbumLightbox({ photos, index, deleting, onClose, onSelect, onDe
   const [commentsOpen, setCommentsOpen] = useState(false);
   const dialogRef = useRef<HTMLDivElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
-  const swipeStart = useRef<{ id: number; x: number; y: number } | null>(null);
+  const trackRef = useRef<HTMLDivElement>(null);
+  const swipe = useRef<Swipe | null>(null);
+  /** Décalage à reprendre après un changement de photo par balayage, pour un mouvement continu. */
+  const slideFrom = useRef<number | null>(null);
   const alt = photo.caption ?? 'Photo';
 
   useEffect(() => {
@@ -62,30 +85,85 @@ export function AlbumLightbox({ photos, index, deleting, onClose, onSelect, onDe
     return () => document.removeEventListener('keydown', handleKeyDown);
   }, [onClose, onSelect, previous, next]);
 
-  useEffect(() => {
-    for (const neighbour of [previous, next]) {
-      if (neighbour) new Image().src = neighbour.url;
-    }
-  }, [previous, next]);
+  function placeTrack(offset: number, animate = false) {
+    const track = trackRef.current;
+    if (!track) return;
+    const smooth = animate && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    track.style.transition = smooth ? `transform ${SLIDE_MS}ms ease-out` : 'none';
+    track.style.transform = `translateX(${offset}px)`;
+  }
+
+  useLayoutEffect(() => {
+    // Un geste en cours sur l'ancienne photo (clavier, suppression) est abandonné.
+    swipe.current = null;
+    const from = slideFrom.current;
+    slideFrom.current = null;
+    placeTrack(from ?? 0);
+    if (from === null) return;
+    void trackRef.current?.offsetWidth; // fige le point de départ avant d'animer
+    placeTrack(0, true);
+  }, [photo.id]);
+
+  function cancelSwipe() {
+    if (!swipe.current) return;
+    swipe.current = null;
+    placeTrack(0, true);
+  }
 
   function handlePointerDown(event: React.PointerEvent) {
-    // Un second doigt (pinch) annule le balayage.
-    swipeStart.current =
-      event.isPrimary && event.pointerType !== 'mouse'
-        ? { id: event.pointerId, x: event.clientX, y: event.clientY }
-        : null;
+    // Un second doigt (pinch) annule ; photo zoomée, le doigt sert à se déplacer dedans.
+    if (!event.isPrimary) return cancelSwipe();
+    if (event.pointerType === 'mouse' || (window.visualViewport?.scale ?? 1) > 1 || !trackRef.current) return;
+    const base = new DOMMatrix(getComputedStyle(trackRef.current).transform).m41;
+    placeTrack(base);
+    swipe.current = {
+      id: event.pointerId,
+      x: event.clientX,
+      y: event.clientY,
+      base,
+      offset: base,
+      horizontal: false,
+      sample: { x: event.clientX, time: event.timeStamp },
+    };
+  }
+
+  function handlePointerMove(event: React.PointerEvent) {
+    const gesture = swipe.current;
+    if (!gesture || gesture.id !== event.pointerId) return;
+    const dx = event.clientX - gesture.x;
+    const dy = event.clientY - gesture.y;
+    if (!gesture.horizontal) {
+      if (Math.max(Math.abs(dx), Math.abs(dy)) < 8) return;
+      // Verrouillage d'axe : un geste surtout vertical n'est pas un balayage.
+      if (Math.abs(dx) < Math.abs(dy) * 1.5) return cancelSwipe();
+      gesture.horizontal = true;
+    }
+    if (event.timeStamp - gesture.sample.time > 100) gesture.sample = { x: event.clientX, time: event.timeStamp };
+    const offset = gesture.base + dx;
+    // Résistance élastique à la première et à la dernière photo.
+    gesture.offset = (offset > 0 ? previous : next) ? offset : offset * 0.3;
+    placeTrack(gesture.offset);
   }
 
   function handlePointerUp(event: React.PointerEvent) {
-    const start = swipeStart.current;
-    swipeStart.current = null;
-    // Photo zoomée : le doigt sert à se déplacer dedans.
-    if (!start || start.id !== event.pointerId || (window.visualViewport?.scale ?? 1) > 1) return;
-    const dx = event.clientX - start.x;
-    const dy = event.clientY - start.y;
-    if (Math.abs(dx) < SWIPE_DISTANCE || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+    const gesture = swipe.current;
+    if (!gesture || gesture.id !== event.pointerId) return;
+    const width = trackRef.current?.clientWidth ?? 0;
+    const dx = event.clientX - gesture.x;
+    const speed = (event.clientX - gesture.sample.x) / Math.max(event.timeStamp - gesture.sample.time, 1);
+    const flick = Math.abs(speed) > FLICK_SPEED;
+    const passed = flick
+      ? Math.sign(speed) === Math.sign(dx) && Math.abs(dx) > FLICK_DISTANCE
+      : Math.abs(dx) > width * SWIPE_RATIO;
     const target = dx < 0 ? next : previous;
-    if (target) onSelect(target.id);
+    if (!gesture.horizontal || !passed || !target) {
+      swipe.current = null;
+      placeTrack(0, true);
+      return;
+    }
+    swipe.current = null;
+    slideFrom.current = gesture.offset + (dx < 0 ? 1 : -1) * (width + SLIDE_GAP);
+    onSelect(target.id);
   }
 
   return createPortal(
@@ -134,19 +212,37 @@ export function AlbumLightbox({ photos, index, deleting, onClose, onSelect, onDe
         </div>
 
         <div
-          className={`relative min-h-0 flex-1 touch-pan-y touch-pinch-zoom select-none ${commentsOpen ? '' : 'mb-[env(safe-area-inset-bottom)]'}`}
+          className={`relative min-h-0 flex-1 overflow-hidden touch-pan-y touch-pinch-zoom select-none ${commentsOpen ? '' : 'mb-[env(safe-area-inset-bottom)]'}`}
           onPointerDown={handlePointerDown}
+          onPointerMove={handlePointerMove}
           onPointerUp={handlePointerUp}
-          onPointerCancel={() => (swipeStart.current = null)}
+          onPointerCancel={cancelSwipe}
         >
-          <img src={photo.url} alt={alt} draggable={false} className="absolute inset-0 h-full w-full object-contain" data-testid="lightbox-image" />
+          <div ref={trackRef} className="absolute inset-0">
+            {/* Clé par photo : les images restent montées quand elles changent de place. */}
+            {[previous, photo, next].map(
+              (slide, position) =>
+                slide && (
+                  <img
+                    key={slide.id}
+                    src={slide.url}
+                    alt={slide === photo ? alt : ''}
+                    aria-hidden={slide === photo ? undefined : true}
+                    draggable={false}
+                    className="absolute top-0 h-full w-full object-contain"
+                    style={{ left: `calc(${position - 1} * (100% + ${SLIDE_GAP}px))` }}
+                    data-testid={slide === photo ? 'lightbox-image' : undefined}
+                  />
+                ),
+            )}
+          </div>
           {previous && (
-            <button type="button" onClick={() => onSelect(previous.id)} className={`${BUTTON} absolute left-2 top-1/2 -translate-y-1/2 bg-black/50`} aria-label="Photo précédente" data-testid="lightbox-previous-button">
+            <button type="button" onClick={() => onSelect(previous.id)} className={`${ARROW} left-2`} aria-label="Photo précédente" data-testid="lightbox-previous-button">
               <ChevronLeft className="h-6 w-6" aria-hidden />
             </button>
           )}
           {next && (
-            <button type="button" onClick={() => onSelect(next.id)} className={`${BUTTON} absolute right-2 top-1/2 -translate-y-1/2 bg-black/50`} aria-label="Photo suivante" data-testid="lightbox-next-button">
+            <button type="button" onClick={() => onSelect(next.id)} className={`${ARROW} right-2`} aria-label="Photo suivante" data-testid="lightbox-next-button">
               <ChevronRight className="h-6 w-6" aria-hidden />
             </button>
           )}

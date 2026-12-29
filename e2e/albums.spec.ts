@@ -235,6 +235,53 @@ test.describe('Albums (admin créateur)', () => {
     await expect(page.getByTestId(`photo-open-button-${second.id}`)).toBeVisible();
   });
 
+  test.describe('au doigt', () => {
+    test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
+
+    test('5b. balayage gauche/droite, petit mouvement ignoré, flèches masquées', async ({ page }) => {
+      const album = await createAlbum(readUsers().admin.token, { title: uniq('Balayage E2E') });
+      const store = await mockPhotos(page);
+      const first = store.add(album.id);
+      const second = store.add(album.id);
+
+      await page.goto(`/albums/${album.id}`);
+      await page.getByTestId(`photo-open-button-${first.id}`).click();
+      await expect(page.getByTestId('lightbox-image')).toBeVisible();
+      await expect(page.getByTestId('lightbox-next-button')).toHaveCSS('width', '1px');
+
+      const cdp = await page.context().newCDPSession(page);
+      const swipe = async (dx: number) => {
+        const x = 195;
+        const y = 420;
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+        for (let step = 1; step <= 5; step++) {
+          await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x + (dx * step) / 5, y }] });
+        }
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      };
+
+      // La photo suit le doigt, et revient en place si le geste est annulé.
+      const imageX = async () => (await page.getByTestId('lightbox-image').boundingBox())!.x;
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 250, y: 420 }] });
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 150, y: 420 }] });
+      await expect.poll(imageX).toBeLessThan(-80);
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchCancel', touchPoints: [] });
+      await expect.poll(imageX).toBe(0);
+
+      await swipe(-200);
+      await expect(page).toHaveURL(new RegExp(`[?&]photo=${second.id}`));
+      await expect(page.getByTestId('lightbox-position')).toHaveText('2 / 2');
+
+      await swipe(200);
+      await expect(page).toHaveURL(new RegExp(`[?&]photo=${first.id}`));
+
+      await swipe(-15);
+      await expect(page.getByTestId('lightbox-position')).toHaveText('1 / 2');
+      await expect(page).toHaveURL(new RegExp(`[?&]photo=${first.id}`));
+      await expect(page.getByTestId('lightbox-image')).toHaveCount(1);
+    });
+  });
+
   test('6. le créateur supprime l\'album depuis le menu et revient à la liste', async ({ page }) => {
     page.on('dialog', (dialog) => void dialog.accept());
     const album = await createAlbum(readUsers().admin.token, { title: uniq('Suppression E2E') });
