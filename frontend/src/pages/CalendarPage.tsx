@@ -11,7 +11,6 @@ import {
   Tent,
   Trash2,
 } from 'lucide-react';
-import { BackLink } from '../components/ui/BackLink';
 import { LoadingSpinner } from '../components/ui/LoadingSpinner';
 import { ErrorMessage } from '../components/ui/ErrorMessage';
 import { useAuthReady } from '../hooks/useAuthReady';
@@ -185,8 +184,6 @@ export function CalendarPage() {
 
   return (
     <div className="space-y-6" data-testid="calendar-page">
-      <BackLink to="/groupes" label="Groupes" data-testid="calendar-back-link" />
-
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <h1 className="page-title" data-testid="calendar-title">Calendrier familial</h1>
