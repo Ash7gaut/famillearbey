@@ -1,250 +1,254 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
-import { MessageCircle, Trash2 } from 'lucide-react';
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { ImagePlus } from 'lucide-react';
 import { memberFullName } from '../components/profile/memberUtils';
 import { useAlbumStore } from '../stores/albumStore';
-import { AlbumCreatorLine } from '../components/albums/AlbumCreatorLine';
+import { AlbumLightbox } from '../components/albums/AlbumLightbox';
+import { AlbumMenu } from '../components/albums/AlbumMenu';
 import { AlbumVisibilityBadge } from '../components/albums/AlbumVisibilityBadge';
+import { PhotoGrid } from '../components/albums/PhotoGrid';
+import { useAlbumUpload } from '../components/albums/useAlbumUpload';
+import { albumDate } from '../components/albums/albumUtils';
 import { BackLink } from '../components/ui/BackLink';
-import { LoadingSpinner } from '../components/ui/LoadingSpinner';
 import { ErrorMessage } from '../components/ui/ErrorMessage';
-import { PhotoCommentsPanel } from '../components/comments/PhotoCommentsPanel';
-import { PhotoLightbox } from '../components/ui/PhotoLightbox';
-import { useAuthReady } from '../hooks/useAuthReady';
 
 export function AlbumDetailPage() {
   const { id } = useParams<{ id: string }>();
+  // La clé remet à zéro l'état local (envoi, visionneuse) quand on change d'album.
+  return id ? <AlbumDetail key={id} id={id} /> : null;
+}
+
+function AlbumDetail({ id }: { id: string }) {
   const navigate = useNavigate();
+  const location = useLocation();
+  const [searchParams, setSearchParams] = useSearchParams();
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const { isAuthenticated } = useAuthReady();
   const {
     currentAlbum,
-    photos,
-    loading,
-    error,
-    fetchAlbum,
-    fetchPhotos,
-    uploadPhoto,
+    photos: storePhotos,
+    detailError,
+    fetchAlbumDetail,
+    refreshPhotos,
     deleteAlbum,
     deletePhoto,
   } = useAlbumStore();
-  const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
+  const { progress, failed, upload } = useAlbumUpload(id);
   const [deletingAlbum, setDeletingAlbum] = useState(false);
-  const [uploadFailed, setUploadFailed] = useState(false);
-  const [deletingPhotoId, setDeletingPhotoId] = useState<string | null>(null);
+  const [deletingPhoto, setDeletingPhoto] = useState(false);
+
+  // Rien de l'album précédent ne s'affiche.
+  const album = currentAlbum?.id === id ? currentAlbum : null;
+  const photos = album ? storePhotos : [];
 
   useEffect(() => {
-    if (id) {
-      fetchAlbum(id);
-      fetchPhotos(id);
-    }
-  }, [id, fetchAlbum, fetchPhotos]);
+    void fetchAlbumDetail(id);
+  }, [id, fetchAlbumDetail]);
 
-  const handleUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file || !id) return;
-    setUploadFailed(false);
-    try {
-      await uploadPhoto(id, file);
-    } catch {
-      setUploadFailed(true);
-    }
-    if (fileInputRef.current) fileInputRef.current.value = '';
+  // Visionneuse : la photo ouverte est dans l'URL, le bouton Retour la ferme.
+  const photoParam = searchParams.get('photo');
+  const lastShown = useRef<{ id: string; index: number } | null>(null);
+  const closing = useRef(false);
+  const foundIndex = photos.findIndex((photo) => photo.id === photoParam);
+  // Photo supprimée pendant qu'elle est affichée : on montre sa voisine.
+  const activeIndex =
+    foundIndex !== -1
+      ? foundIndex
+      : photoParam && lastShown.current?.id === photoParam
+        ? Math.min(lastShown.current.index, photos.length - 1)
+        : -1;
+  const isOpen = activeIndex !== -1;
+
+  const openPhoto = (photoId: string) =>
+    setSearchParams({ photo: photoId }, { state: { fromGrid: true } });
+
+  const selectPhoto = (photoId: string) =>
+    setSearchParams({ photo: photoId }, { replace: true, state: location.state });
+
+  const closeViewer = () => {
+    if (closing.current) return;
+    closing.current = true;
+    if ((location.state as { fromGrid?: boolean } | null)?.fromGrid) navigate(-1);
+    else setSearchParams({}, { replace: true });
   };
 
-  const handleDeleteAlbum = async () => {
-    if (!id || !currentAlbum) return;
-    if (
-      !confirm(
-        `Supprimer l'album « ${currentAlbum.title} » et toutes ses photos ? Cette action est irréversible.`,
-      )
-    ) {
-      return;
+  useEffect(() => {
+    closing.current = false;
+  }, [photoParam]);
+
+  useEffect(() => {
+    if (!album || !photoParam) return;
+    if (foundIndex !== -1) {
+      lastShown.current = { id: photoParam, index: foundIndex };
+    } else if (activeIndex !== -1) {
+      selectPhoto(photos[activeIndex].id);
+    } else if (lastShown.current?.id === photoParam) {
+      closeViewer();
+    } else {
+      setSearchParams({}, { replace: true });
     }
+  }, [album, photoParam, foundIndex, activeIndex]);
+
+  // À la fermeture : focus rendu à la vignette, et derniers commentaires rafraîchis.
+  const wasOpen = useRef(false);
+  useEffect(() => {
+    if (wasOpen.current && !isOpen) {
+      document
+        .querySelector<HTMLElement>(`[data-testid="photo-open-button-${lastShown.current?.id}"]`)
+        ?.focus();
+      void refreshPhotos(id);
+    }
+    wasOpen.current = isOpen;
+  }, [isOpen, id, refreshPhotos]);
+
+  const handleDeleteAlbum = async () => {
+    if (!album) return;
+    if (!confirm(`Supprimer l'album « ${album.title} » et toutes ses photos ? Cette action est irréversible.`)) return;
 
     setDeletingAlbum(true);
     try {
       await deleteAlbum(id);
       navigate('/albums');
-    } catch {
+    } catch (err) {
       setDeletingAlbum(false);
+      alert((err as Error).message);
     }
   };
 
   const handleDeletePhoto = async (photoId: string) => {
     if (!confirm('Supprimer cette photo ?')) return;
-
-    const deletedIndex = photos.findIndex((photo) => photo.id === photoId);
-    setDeletingPhotoId(photoId);
+    setDeletingPhoto(true);
     try {
       await deletePhoto(photoId);
-      if (lightboxIndex === null || deletedIndex === -1) return;
-
-      if (photos.length <= 1) {
-        setLightboxIndex(null);
-      } else if (deletedIndex === lightboxIndex) {
-        setLightboxIndex(Math.min(lightboxIndex, photos.length - 2));
-      } else if (deletedIndex < lightboxIndex) {
-        setLightboxIndex(lightboxIndex - 1);
-      }
-    } catch {
-      // erreur API
+    } catch (err) {
+      alert((err as Error).message);
     } finally {
-      setDeletingPhotoId(null);
+      setDeletingPhoto(false);
     }
   };
 
-  const activeLightboxPhoto = lightboxIndex !== null ? photos[lightboxIndex] : null;
+  const handleFiles = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files ?? []);
+    e.target.value = '';
+    void upload(files);
+  };
 
-  if (loading && !currentAlbum) return <LoadingSpinner data-testid="album-detail-loading-spinner" />;
-  if (error) return <ErrorMessage message={error} onRetry={() => id && fetchPhotos(id)} />;
+  const backLink = <BackLink to="/albums" label="Albums" className="!mb-0 min-h-[44px]" data-testid="album-detail-back-link" />;
+
+  if (!album) {
+    return (
+      <div className="space-y-4" data-testid="album-detail-page">
+        {backLink}
+        {detailError ? (
+          <ErrorMessage message={detailError} onRetry={() => void fetchAlbumDetail(id)} />
+        ) : (
+          <div className="motion-safe:animate-pulse" data-testid="album-detail-loading-spinner" role="status" aria-label="Chargement de l'album">
+            <div className="h-8 w-2/3 rounded bg-cream-300/70" />
+            <div className="mt-4 grid grid-cols-3 gap-1 sm:grid-cols-4 sm:gap-1.5 lg:grid-cols-5">
+              {[0, 1, 2, 3, 4, 5, 6, 7, 8].map((n) => (
+                <div key={n} className="aspect-square bg-cream-300/70" />
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  const uploadButton = (testId: string) => (
+    <button
+      type="button"
+      onClick={() => fileInputRef.current?.click()}
+      disabled={progress !== null}
+      className="btn-primary min-h-[44px] w-full sm:w-auto"
+      data-testid={testId}
+    >
+      <ImagePlus className="h-4 w-4" aria-hidden />
+      Ajouter des photos
+    </button>
+  );
 
   return (
-    <div className="space-y-6" data-testid="album-detail-page">
-      {activeLightboxPhoto && lightboxIndex !== null && (
-        <PhotoLightbox
-          src={activeLightboxPhoto.url}
-          alt={activeLightboxPhoto.caption ?? 'Photo'}
-          onClose={() => {
-            setLightboxIndex(null);
-            if (id) void fetchPhotos(id);
-          }}
-          size="full"
-          hasPrevious={lightboxIndex > 0}
-          hasNext={lightboxIndex < photos.length - 1}
-          onPrevious={() => setLightboxIndex((index) => (index !== null && index > 0 ? index - 1 : index))}
-          onNext={() =>
-            setLightboxIndex((index) =>
-              index !== null && index < photos.length - 1 ? index + 1 : index,
-            )
-          }
-          positionLabel={`${lightboxIndex + 1} / ${photos.length}`}
-          sidePanel={<PhotoCommentsPanel key={activeLightboxPhoto.id} photoId={activeLightboxPhoto.id} />}
+    <div className="space-y-4" data-testid="album-detail-page">
+      {isOpen && (
+        <AlbumLightbox
+          photos={photos}
+          index={activeIndex}
+          deleting={deletingPhoto}
+          onClose={closeViewer}
+          onSelect={selectPhoto}
+          onDelete={(photoId) => void handleDeletePhoto(photoId)}
         />
       )}
 
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="min-w-0">
-          <BackLink to="/albums" label="Albums" data-testid="album-detail-back-link" />
-          <div className="mt-2 flex flex-wrap items-center gap-2">
-            <h1 className="page-title" data-testid="album-detail-title">{currentAlbum?.title}</h1>
-            {currentAlbum && <AlbumVisibilityBadge visibility={currentAlbum.visibility} />}
-          </div>
-          {currentAlbum && <AlbumCreatorLine creator={currentAlbum.creator} className="mt-1" />}
-          {currentAlbum?.description && (
-            <p className="mt-1 text-sm text-arbey-600" data-testid="album-detail-description">{currentAlbum.description}</p>
-          )}
+      <div>
+        {backLink}
+        <div className="flex items-start justify-between gap-3">
+          <h1 className="page-title min-w-0 break-words" data-testid="album-detail-title">{album.title}</h1>
+          {album.can_manage && <AlbumMenu onDelete={() => void handleDeleteAlbum()} deleting={deletingAlbum} />}
         </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          {isAuthenticated ? (
-            <>
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept="image/*"
-                onChange={handleUpload}
-                className="hidden"
-                id="photo-upload"
-                data-testid="album-photo-upload-input"
-              />
-              <label htmlFor="photo-upload" className="btn-primary cursor-pointer" data-testid="album-photo-upload-label">
-                + Ajouter une photo
-              </label>
-            </>
-          ) : (
-            <Link to="/login" className="btn-secondary" data-testid="album-detail-login-link">
-              Se connecter pour ajouter
-            </Link>
+        <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-ink-500" data-testid="album-detail-meta">
+          <span>{albumDate(album).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}</span>
+          {album.creator && (
+            <span data-testid="album-creator-line">
+              · par{' '}
+              <Link
+                to={`/profil/${album.creator.id}`}
+                data-testid={`album-creator-link-${album.creator.id}`}
+                className="focus-ring rounded font-medium text-ink-700 underline underline-offset-2"
+              >
+                {memberFullName(album.creator)}
+              </Link>
+            </span>
           )}
-
-          {currentAlbum?.can_manage && (
-            <button
-              type="button"
-              onClick={() => void handleDeleteAlbum()}
-              disabled={deletingAlbum}
-              data-testid="album-delete-button"
-              className="btn-secondary inline-flex items-center gap-2 text-red-700 hover:border-red-200 hover:bg-red-50"
-            >
-              <Trash2 className="h-4 w-4" strokeWidth={2} />
-              {deletingAlbum ? 'Suppression…' : 'Supprimer l\'album'}
-            </button>
-          )}
+          <span data-testid="album-detail-photo-count">· {photos.length} photo{photos.length > 1 ? 's' : ''}</span>
+          <AlbumVisibilityBadge visibility={album.visibility} />
         </div>
+        {album.description && (
+          <p className="mt-2 break-words text-sm text-ink-600" data-testid="album-detail-description">{album.description}</p>
+        )}
       </div>
 
-      {uploadFailed && (
-        <p className="text-sm text-red-600" role="alert" data-testid="album-photo-upload-error">
-          L'envoi de la photo a échoué (image de 10 Mo maximum).
-        </p>
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept="image/*"
+        multiple
+        onChange={handleFiles}
+        className="hidden"
+        data-testid="album-photo-upload-input"
+      />
+      {photos.length > 0 && uploadButton('album-photo-upload-button')}
+
+      {progress && (
+        <div data-testid="album-upload-progress" aria-live="polite">
+          <p className="mb-1 text-sm font-medium text-ink-700">Envoi {progress.current} / {progress.total}</p>
+          <div className="h-2 overflow-hidden rounded-full bg-cream-300">
+            <div
+              className="h-full rounded-full bg-warm-600 motion-safe:transition-all"
+              style={{ width: `${((progress.current - 1) / progress.total) * 100}%` }}
+            />
+          </div>
+        </div>
+      )}
+
+      {failed.length > 0 && !progress && (
+        <div className="flex flex-wrap items-center gap-3">
+          <p className="text-sm text-red-600 dark:text-red-400" role="alert" data-testid="album-photo-upload-error">
+            {failed.length > 1 ? `${failed.length} photos n'ont pas pu être envoyées` : "1 photo n'a pas pu être envoyée"} (10 Mo maximum par image).
+          </p>
+          <button type="button" onClick={() => void upload(failed)} className="btn-secondary min-h-[44px]" data-testid="album-upload-retry-button">
+            Réessayer
+          </button>
+        </div>
       )}
 
       {photos.length === 0 ? (
         <div className="card py-12 text-center" data-testid="album-photos-empty">
-          <p className="mb-3 text-4xl">🖼️</p>
-          <p className="text-arbey-600">Cet album est vide. Ajoutez la première photo !</p>
+          <p className="mb-4 text-ink-600">Cet album attend sa première photo.</p>
+          {uploadButton('album-photo-upload-button')}
         </div>
       ) : (
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3 lg:grid-cols-4" data-testid="photo-list">
-          {photos.map((photo, index) => (
-            <div
-              key={photo.id}
-              data-testid={`photo-${photo.id}`}
-              className="group flex flex-col overflow-hidden rounded-2xl border border-cream-300/70 bg-cream-100 shadow-sm"
-            >
-              <div className="relative aspect-square overflow-hidden">
-                <button
-                  type="button"
-                  onClick={() => setLightboxIndex(index)}
-                  data-testid={`photo-open-button-${photo.id}`}
-                  className="focus-ring block h-full w-full cursor-zoom-in"
-                >
-                  <img
-                    src={photo.url}
-                    alt={photo.caption ?? 'Photo'}
-                    className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.03]"
-                  />
-                  <span className="pointer-events-none absolute inset-0 bg-ink-900/0 transition group-hover:bg-ink-900/10" />
-                </button>
-
-                {photo.can_delete && (
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      void handleDeletePhoto(photo.id);
-                    }}
-                    disabled={deletingPhotoId === photo.id}
-                    data-testid={`photo-delete-button-${photo.id}`}
-                    className="focus-ring absolute right-2 top-2 z-10 inline-flex h-9 w-9 items-center justify-center rounded-full border border-cream-200 bg-cream-50/95 text-red-600 opacity-0 shadow-[0_2px_10px_rgba(44,36,25,0.18)] backdrop-blur-sm transition hover:border-red-200 hover:bg-red-50 hover:text-red-700 group-hover:opacity-100 disabled:opacity-60"
-                    title="Supprimer la photo"
-                  >
-                    <Trash2 className="h-4 w-4" strokeWidth={2.25} />
-                  </button>
-                )}
-
-                {photo.caption && (
-                  <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-ink-900/70 via-ink-900/25 to-transparent px-3 pb-3 pt-8">
-                    <p className="line-clamp-2 text-xs text-white" data-testid={`photo-caption-${photo.id}`}>{photo.caption}</p>
-                  </div>
-                )}
-              </div>
-
-              {photo.latest_comment && (
-                <div className="flex items-start gap-2 border-t border-cream-300/60 bg-cream-50 px-3 py-2" data-testid={`photo-latest-comment-${photo.id}`}>
-                  <MessageCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-arbey-500" strokeWidth={2} />
-                  <p className="line-clamp-2 min-w-0 text-xs leading-relaxed text-ink-600">
-                    <span className="font-medium text-ink-800">
-                      {memberFullName(photo.latest_comment.author)}
-                    </span>
-                    {' · '}
-                    {photo.latest_comment.content}
-                  </p>
-                </div>
-              )}
-            </div>
-          ))}
-        </div>
+        <PhotoGrid photos={photos} onOpen={openPhoto} />
       )}
     </div>
   );

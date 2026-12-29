@@ -5,13 +5,17 @@ import type { Album, AlbumVisibility, Photo } from '../types';
 
 interface AlbumState {
   albums: Album[];
+  albumsLoaded: boolean;
+  error: string | null;
+  /** Album demandé par la page détail ; `currentAlbum` et `photos` ne sont posés que pour lui. */
+  detailId: string | null;
   currentAlbum: Album | null;
   photos: Photo[];
-  loading: boolean;
-  error: string | null;
+  detailError: string | null;
   fetchAlbums: () => Promise<void>;
-  fetchAlbum: (id: string) => Promise<void>;
-  fetchPhotos: (albumId: string) => Promise<void>;
+  fetchAlbumDetail: (id: string) => Promise<void>;
+  /** Rafraîchit les photos sans état de chargement (derniers commentaires). */
+  refreshPhotos: (albumId: string) => Promise<void>;
   createAlbum: (data: {
     title: string;
     description?: string;
@@ -32,38 +36,43 @@ function imageContentType(file: File): string {
 
 export const useAlbumStore = create<AlbumState>((set, get) => ({
   albums: [],
+  albumsLoaded: false,
+  error: null,
+  detailId: null,
   currentAlbum: null,
   photos: [],
-  loading: false,
-  error: null,
+  detailError: null,
 
   fetchAlbums: async () => {
-    set({ loading: true, error: null });
+    set({ error: null });
     try {
       const albums = await api.get<Album[]>('/albums');
-      set({ albums, loading: false });
+      set({ albums, albumsLoaded: true });
     } catch (err) {
-      set({ error: (err as Error).message, loading: false });
+      set({ error: (err as Error).message });
     }
   },
 
-  fetchAlbum: async (id: string) => {
-    set({ loading: true, error: null });
+  fetchAlbumDetail: async (id) => {
+    set({ detailId: id, detailError: null });
+    if (get().currentAlbum?.id !== id) set({ currentAlbum: null, photos: [] });
     try {
-      const album = await api.get<Album>(`/albums/${id}`);
-      set({ currentAlbum: album, loading: false });
+      const [album, photos] = await Promise.all([
+        api.get<Album>(`/albums/${id}`),
+        api.get<Photo[]>(`/photos/album/${id}`),
+      ]);
+      if (get().detailId === id) set({ currentAlbum: album, photos });
     } catch (err) {
-      set({ error: (err as Error).message, loading: false });
+      if (get().detailId === id) set({ detailError: (err as Error).message });
     }
   },
 
-  fetchPhotos: async (albumId: string) => {
-    set({ loading: true, error: null });
+  refreshPhotos: async (albumId) => {
     try {
       const photos = await api.get<Photo[]>(`/photos/album/${albumId}`);
-      set({ photos, loading: false });
-    } catch (err) {
-      set({ error: (err as Error).message, loading: false });
+      if (get().currentAlbum?.id === albumId) set({ photos });
+    } catch {
+      // on garde les photos déjà affichées
     }
   },
 
@@ -97,7 +106,7 @@ export const useAlbumStore = create<AlbumState>((set, get) => ({
     if (error) throw new Error(error.message);
     const photo = await api.post<Photo>(`/photos/album/${albumId}`, { path, caption });
     if (get().currentAlbum?.id === albumId) {
-      set({ photos: [photo, ...get().photos] });
+      set({ photos: [photo, ...get().photos.filter((item) => item.id !== photo.id)] });
       if (!get().currentAlbum?.cover_url) {
         set({
           currentAlbum: get().currentAlbum

@@ -1,3 +1,17 @@
+## [Non publié] — refonte Albums
+
+### Modifié
+- Liste des albums : recherche, filtres repliés (popover, feuille en bas sur mobile) avec puces des filtres actifs, albums groupés par année, cartes centrées sur la couverture (2 colonnes dès le mobile), création dans une modale qui ouvre le nouvel album.
+- Page d'un album : ligne d'informations unique, suppression de l'album dans un menu « ⋯ », grille de photos dense, envoi de plusieurs photos avec progression et « Réessayer ».
+- Visionneuse : plein écran, balayage au doigt, commentaires repliés sur mobile, téléchargement et suppression ; la photo ouverte est dans l'URL (le bouton Retour la ferme).
+
+### Corrigé
+- L'album précédent ne clignote plus à l'ouverture d'un autre.
+- La suppression d'une photo ou d'un commentaire est accessible au tactile.
+
+### Ajouté
+- Tests e2e `albums.spec.ts`.
+
 ## [Non publié] — feat/backend-vercel
 
 ### Modifié
