@@ -7,6 +7,6 @@ const router = Router();
 
 router.use(asyncMiddleware(requireAuth));
 
-router.get('/:year/:month', asyncHandler(calendarController.getMonth));
+router.get('/', asyncHandler(calendarController.getRange));
 
 export default router;

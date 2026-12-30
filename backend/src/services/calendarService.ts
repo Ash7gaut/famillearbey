@@ -2,84 +2,58 @@ import { supabase } from '../config/supabase.js';
 import { AppError } from '../middleware/errorHandler.js';
 import { filterAlbumsForViewer } from './albumAccessService.js';
 import { familyMemberService } from './familyMemberService.js';
-import { eventService, getEventDaysInMonth } from './eventService.js';
+import { eventService } from './eventService.js';
 import type {
   CalendarAlbum,
   CalendarBirthday,
   CalendarCousinade,
+  CalendarData,
   CalendarEvent,
-  CalendarEventCreator,
-  CalendarMonth,
+  CalendarPerson,
 } from '../types/calendar.js';
 import type { Album, FamilyMember } from '../types/index.js';
 
-async function enrichEventsWithCreators(events: CalendarEvent[]): Promise<CalendarEvent[]> {
-  const creatorIds = [
-    ...new Set(events.map((event) => event.created_by).filter((id): id is string => !!id)),
-  ];
+function isLeapYear(year: number): boolean {
+  return (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
+}
 
-  if (creatorIds.length === 0) {
-    return events.map((event) => ({ ...event, creator: null }));
+/** Anniversaires d'une date dans la plage ; le 29 février tombe le 28 les années non bissextiles. */
+function yearlyOccurrences(date: string, from: string, to: string): { year: number; date: string }[] {
+  const monthDay = date.slice(5, 10);
+  const result: { year: number; date: string }[] = [];
+  for (let year = Number(from.slice(0, 4)); year <= Number(to.slice(0, 4)); year += 1) {
+    const day = monthDay === '02-29' && !isLeapYear(year) ? '02-28' : monthDay;
+    const occurrence = `${year}-${day}`;
+    if (occurrence >= from && occurrence <= to) result.push({ year, date: occurrence });
   }
-
-  const { data: members, error } = await supabase
-    .from('family_members')
-    .select('id, first_name, last_name')
-    .in('id', creatorIds);
-
-  if (error) throw new AppError(500, error.message, 'DB_ERROR');
-
-  const memberMap = new Map(
-    (members as CalendarEventCreator[] | null)?.map((member) => [member.id, member]),
-  );
-
-  return events.map((event) => ({
-    ...event,
-    creator: event.created_by ? memberMap.get(event.created_by) ?? null : null,
-  }));
+  return result;
 }
 
-function parseBirthdayDayAndMonth(birthDate: string): { day: number; month: number } {
-  const [, monthStr, dayStr] = birthDate.split('-');
-  return {
-    month: Number(monthStr),
-    day: Number(dayStr),
-  };
+function byDateThenName(dateA: string, nameA: string, dateB: string, nameB: string): number {
+  return dateA.localeCompare(dateB) || nameA.localeCompare(nameB, 'fr');
 }
 
-/** Cousinades datées et non annulées qui touchent le mois. */
-async function getCousinadesForMonth(year: number, month: number): Promise<CalendarCousinade[]> {
-  const firstDay = new Date(Date.UTC(year, month - 1, 1)).toISOString().slice(0, 10);
-  const lastDay = new Date(Date.UTC(year, month, 0)).toISOString().slice(0, 10);
+/** Cousinades datées et non annulées qui touchent la plage. */
+async function getCousinadesBetween(from: string, to: string): Promise<CalendarCousinade[]> {
   const { data, error } = await supabase
     .from('cousinades')
-    .select('id, title, status, start_date, end_date')
+    .select('id, title, status, start_date, end_date, place_name')
     .neq('status', 'cancelled')
-    .lte('start_date', lastDay)
-    .or(`end_date.gte.${firstDay},and(end_date.is.null,start_date.gte.${firstDay})`)
-    .order('start_date', { ascending: true });
+    .lte('start_date', to)
+    .or(`end_date.gte.${from},and(end_date.is.null,start_date.gte.${from})`);
 
   if (error) throw new AppError(500, error.message, 'DB_ERROR');
 
   return (data ?? [])
-    .map((c) => ({
-      id: c.id,
-      title: c.title,
-      days: getEventDaysInMonth(c.start_date, c.end_date, year, month),
-      status: c.status,
-    }))
-    .filter((c) => c.days.length > 0);
+    .map((c) => ({ ...c, end_date: c.end_date ?? c.start_date }) as CalendarCousinade)
+    .sort((a, b) => byDateThenName(a.start_date, a.title, b.start_date, b.title));
 }
 
 export const calendarService = {
-  async getMonth(year: number, month: number, viewer?: FamilyMember): Promise<CalendarMonth> {
-    if (month < 1 || month > 12) {
-      throw new Error('Mois invalide');
-    }
-
-    const [members, events, albumRows, cousinades] = await Promise.all([
+  async getRange(from: string, to: string, viewer?: FamilyMember): Promise<CalendarData> {
+    const [members, eventRows, albumRows, cousinades] = await Promise.all([
       familyMemberService.getAll(),
-      eventService.getForMonth(year, month),
+      eventService.getBetween(from, to),
       supabase
         .from('albums')
         .select('id, title, event_date, cover_url, visibility, created_by')
@@ -88,57 +62,65 @@ export const calendarService = {
           if (error) throw new AppError(500, error.message, 'DB_ERROR');
           return (data ?? []) as Album[];
         }),
-      getCousinadesForMonth(year, month),
+      getCousinadesBetween(from, to),
     ]);
 
     const visibleAlbums = await filterAlbumsForViewer(albumRows, viewer?.id);
     const albums: CalendarAlbum[] = visibleAlbums
-      .filter((album) => {
-        if (!album.event_date) return false;
-        const [, monthStr] = album.event_date.split('-');
-        return Number(monthStr) === month;
+      .flatMap((album) => {
+        if (!album.event_date) return [];
+        const albumYear = Number(album.event_date.slice(0, 4));
+        return yearlyOccurrences(album.event_date, from, to)
+          .filter(({ year }) => year >= albumYear)
+          .map(({ year, date }) => ({
+            id: album.id,
+            title: album.title,
+            cover_url: album.cover_url ?? null,
+            date,
+            years_ago: year - albumYear,
+          }));
       })
-      .map((album) => ({
-        id: album.id,
-        title: album.title,
-        day: Number(album.event_date!.split('-')[2]),
-        cover_url: album.cover_url,
-      }))
-      .sort((a, b) => a.day - b.day || a.title.localeCompare(b.title, 'fr'));
+      .sort((a, b) => byDateThenName(a.date, a.title, b.date, b.title));
 
     const birthdays: CalendarBirthday[] = members
-      .filter((member) => member.is_alive && member.birth_date)
-      .map((member) => {
-        const { day, month: birthMonth } = parseBirthdayDayAndMonth(member.birth_date!);
-        return {
-          member,
-          day,
-          birthMonth,
-        };
+      .flatMap((member) => {
+        if (!member.is_alive || !member.birth_date) return [];
+        const birthYear = Number(member.birth_date.slice(0, 4));
+        // Année de naissance masquée : ni âge, ni occurrence exclue qui la laisserait deviner.
+        const hideYear = member.birth_date_display === 'day_month';
+        return yearlyOccurrences(member.birth_date, from, to)
+          .filter(({ year }) => hideYear || year > birthYear)
+          .map(({ year, date }) => ({
+            member_id: member.id,
+            first_name: member.first_name,
+            last_name: member.last_name,
+            photo_url: member.photo_url ?? null,
+            date,
+            age: hideYear ? null : year - birthYear,
+          }));
       })
-      .filter((entry) => entry.birthMonth === month)
-      .map(({ member, day }) => ({
-        member_id: member.id,
-        first_name: member.first_name,
-        last_name: member.last_name,
-        day,
-      }))
-      .sort((a, b) => a.day - b.day || a.first_name.localeCompare(b.first_name, 'fr'));
+      .sort((a, b) => byDateThenName(a.date, a.first_name, b.date, b.first_name));
 
-    const eventsWithMeta = await enrichEventsWithCreators(
-      events.map((event) => ({
-        ...event,
-        can_manage: !!viewer && (viewer.is_admin || event.created_by === viewer.id),
-      })),
+    const people = new Map<string, CalendarPerson>(
+      members.map((m) => [
+        m.id,
+        { id: m.id, first_name: m.first_name, last_name: m.last_name, photo_url: m.photo_url ?? null },
+      ]),
     );
+    const toDay = (value: string) => new Date(value).toISOString().slice(0, 10);
+    const events: CalendarEvent[] = eventRows
+      .map((event) => ({
+        id: event.id,
+        title: event.title,
+        description: event.description,
+        location: event.location,
+        start_date: toDay(event.start_date),
+        end_date: toDay(event.end_date ?? event.start_date),
+        creator: (event.created_by && people.get(event.created_by)) || null,
+        can_manage: !!viewer && (viewer.is_admin || event.created_by === viewer.id),
+      }))
+      .sort((a, b) => byDateThenName(a.start_date, a.title, b.start_date, b.title));
 
-    return {
-      year,
-      month,
-      birthdays,
-      events: eventsWithMeta,
-      albums,
-      cousinades,
-    };
+    return { birthdays, events, albums, cousinades };
   },
 };

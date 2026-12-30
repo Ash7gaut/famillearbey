@@ -1,4 +1,4 @@
-import { NavLink, Outlet } from 'react-router-dom';
+import { NavLink, Outlet, useMatch } from 'react-router-dom';
 import type { LucideIcon } from 'lucide-react';
 import { Calendar, Gift, Images, Users, TreePine, BrainCircuit, Tent } from 'lucide-react';
 import { UserMenu } from './UserMenu';
@@ -29,6 +29,9 @@ function NavItem({ to, label, icon: Icon, testId }: { to: string; label: string;
 }
 
 export function Layout() {
+  // Le calendrier a besoin de cases plus larges.
+  const wide = useMatch('/calendrier');
+
   return (
     <div className="min-h-screen" data-testid="layout">
       {/* Sidebar desktop — fixe, toujours visible */}
@@ -68,7 +71,7 @@ export function Layout() {
           </div>
         </header>
 
-        <main data-testid="layout-main" className="mx-auto w-full max-w-5xl flex-1 px-4 py-6 pt-4 sm:px-6 sm:py-8 lg:py-10 lg:pt-10">
+        <main data-testid="layout-main" className={`mx-auto w-full ${wide ? 'max-w-6xl' : 'max-w-5xl'} flex-1 px-4 py-6 pt-4 sm:px-6 sm:py-8 lg:py-10 lg:pt-10`}>
           <Outlet />
         </main>
 
