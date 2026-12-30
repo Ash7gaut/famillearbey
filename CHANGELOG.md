@@ -1,3 +1,19 @@
+## [Non publié] — refonte Calendrier
+
+### Modifié
+- Calendrier repensé : grille compacte (visages et traits) sur mobile et petit écran, pastilles et barres continues sinon ; détail du jour ou du mois à côté de la grille ; liste « Prochainement » ; filtres servant de légende ; sélecteur de mois, balayage, navigation au clavier ; jour conservé dans l'URL (`?date=`).
+- API : `GET /calendar?from=&to=` remplace `GET /calendar/:year/:month` ; toutes les dates sont des `YYYY-MM-DD`, avec l'âge des anniversaires (absent si l'année de naissance est masquée) et l'ancienneté des albums.
+
+### Ajouté
+- Modification d'un événement (`PATCH /events/:id`, créateur ou admin) et validation serveur des événements.
+- Tests e2e `calendrier.spec.ts`.
+
+### Corrigé
+- Un événement de plusieurs jours ne déborde plus d'un jour à Paris.
+- Un album n'apparaît plus avant sa date et s'affiche comme souvenir les années suivantes.
+- Les personnes nées un 29 février apparaissent le 28 les années non bissextiles.
+- Cliquer un jour d'un mois voisin ouvre ce mois avec ses éléments.
+
 ## [Non publié] — refonte Albums
 
 ### Modifié

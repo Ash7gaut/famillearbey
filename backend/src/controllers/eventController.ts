@@ -10,6 +10,12 @@ export const eventController = {
     res.status(201).json({ data: { id: event.id } });
   },
 
+  async update(req: AuthRequest, res: Response<ApiResponse<{ id: string }>>) {
+    const id = requireParam(req.params.id, 'id');
+    await eventService.update(id, req.body, req.member!);
+    res.json({ data: { id } });
+  },
+
   async delete(req: AuthRequest, res: Response) {
     await eventService.delete(requireParam(req.params.id, 'id'), req.member!);
     res.status(204).send();

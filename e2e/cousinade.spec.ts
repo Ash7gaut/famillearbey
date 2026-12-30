@@ -409,7 +409,8 @@ test.describe('Cousinade : phases et droits', () => {
     const cousinade = track(
       await createConfirmedCousinade(`E2E Cousinade agenda ${Date.now()}`, { start_date: parisDate(1), end_date: parisDate(2) }),
     );
-    await page.goto('/calendrier');
+    // ?date= : le lendemain peut être absent de la grille du mois courant.
+    await page.goto(`/calendrier?date=${parisDate(1)}`);
     await page.getByTestId(`calendar-day-${parisDate(1)}`).click();
     await expect(page.getByTestId(`calendar-cousinade-${cousinade.id}`)).toBeVisible();
   });

@@ -37,6 +37,12 @@
 - [x] Module Cousinade : sondage, présences, à apporter, covoiturage, couchages, tâches, programme, annonces, budget, calendrier
 - [x] Appliquer `018_cousinades.sql` sur Supabase AVANT de déployer
 
+## Calendrier
+
+- [x] Refonte ergonomique : grille mobile/desktop, détail du jour ou du mois, « Prochainement », filtres, sélecteur de mois, clavier et balayage
+- [x] Modification des événements (créateur ou admin) et validation serveur
+- [ ] Lancer `e2e/calendrier.spec.ts`
+
 ## À venir
 
 - [ ] Mur familial

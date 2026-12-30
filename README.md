@@ -14,6 +14,16 @@ Plateforme privée pour centraliser les souvenirs, l'arbre généalogique et la 
 
 Vue unique, codée maison (React + SVG, aucune librairie de rendu d'arbre) : cartes photo, couples côte à côte, enfants centrés, connecteurs orthogonaux arrondis, pan/zoom (glisser, molette, pincement), recherche et choix de la racine (mamie par défaut). Données : `GET /members` + `GET /relationships`. Code dans `frontend/src/components/tree/` (`treeModel`, `treeLayout`, `TreeCanvas`, `TreeNodeCard`) et `frontend/src/pages/TreePage.tsx`.
 
+## Calendrier
+
+Grille mensuelle (anniversaires, événements, cousinades, albums en « Souvenir »), détail du jour ou du mois, liste « Prochainement » et filtres ; le jour affiché est dans l'URL (`/calendrier?date=YYYY-MM-DD` ou `YYYY-MM`). Code dans `frontend/src/components/calendar/`.
+
+| Méthode | Route (`/api/v1`) | Rôle |
+|---|---|---|
+| GET | `/calendar?from=&to=` | Tout ce qui touche la période (7 000 jours au plus) |
+| POST | `/events` | Créer un événement |
+| PATCH, DELETE | `/events/:id` | Créateur ou admin |
+
 ## Ajouter un membre à ses contacts
 
 Sur le profil d'un autre membre vivant, le bouton « Ajouter aux contacts » télécharge/ouvre une vCard 3.0 (nom, téléphone, email du compte ou d'invitation, anniversaire, photo, catégorie « Famille Arbey », lien du profil). iOS propose « Créer un contact » / « Ajouter à un contact existant », Android l'importe dans Google Contacts, desktop télécharge le `.vcf`. Le navigateur ne pouvant pas envoyer le header `Authorization` lors d'une navigation, le front demande d'abord un lien signé HMAC-SHA256 valable 2 minutes (clé dérivée de la clé service-role, aucune variable d'environnement supplémentaire).
@@ -267,7 +277,7 @@ Organiser une cousinade, de l'idée aux comptes d'après-fête : sondage dates/l
 | POST, DELETE | `/:id/announcements[/:announcementId]` | Annonces |
 | POST, DELETE | `/:id/expenses[/:expenseId]` | Dépenses et remboursements |
 
-`GET /api/v1/calendar/:year/:month` renvoie aussi `cousinades` (datées, non annulées).
+`GET /api/v1/calendar?from=&to=` renvoie aussi `cousinades` (datées, non annulées).
 
 ```mermaid
 erDiagram

@@ -81,7 +81,7 @@ Réponse `{ data }`. **Toute écriture renvoie le `CousinadeDetail` à jour** (s
 | POST, DELETE | `/:id/announcements[/:announcementId]` | `{ body }` |
 | POST, DELETE | `/:id/expenses[/:expenseId]` | `{ kind, label, amount_cents, paid_by?, paid_to? }` |
 
-`GET /calendar/...` renvoie en plus `cousinades: { id, title, days, status }[]` (datées, non annulées).
+`GET /calendar?from=&to=` renvoie en plus `cousinades: { id, title, status, start_date, end_date, place_name }[]` (datées, non annulées).
 
 ### Types partagés (identiques back et front, `types/cousinade.ts`)
 
