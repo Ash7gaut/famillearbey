@@ -9,6 +9,7 @@
 - Tests e2e `calendrier.spec.ts`.
 
 ### Corrigé
+- Migration `019_member_birth_date_display.sql` : ajoute `family_members.birth_date_display` si elle manque (sans elle, enregistrer son profil échoue avec « Membre introuvable »). À appliquer sur Supabase.
 - Un événement de plusieurs jours ne déborde plus d'un jour à Paris.
 - Un album n'apparaît plus avant sa date et s'affiche comme souvenir les années suivantes.
 - Les personnes nées un 29 février apparaissent le 28 les années non bissextiles.

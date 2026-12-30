@@ -41,7 +41,8 @@
 
 - [x] Refonte ergonomique : grille mobile/desktop, détail du jour ou du mois, « Prochainement », filtres, sélecteur de mois, clavier et balayage
 - [x] Modification des événements (créateur ou admin) et validation serveur
-- [ ] Lancer `e2e/calendrier.spec.ts`
+- [x] Tests Playwright du calendrier (`e2e/calendrier.spec.ts`)
+- [ ] Appliquer `019_member_birth_date_display.sql` sur Supabase
 
 ## À venir
 
